@@ -58,11 +58,13 @@ static int candidate_epoch(void)
 {
     usbd_device_instance_t in;
     unsigned gen;
+    int result;
+    if (g_dead && (result = aa_wifi_token()) != 0) return result;
     if (g_dead) return g_iousb_restarts ? 0 : 0x7fffffff;   /* a dead link left for the worker's io-usb restart */
     pthread_mutex_lock(&g_mx);
     gen = (unsigned)g_gen;
     pthread_mutex_unlock(&g_mx);
-    return find_inst(0, &in) ? (int)(gen & 0x3fffffffu) + 1 : 0;
+    return find_inst(0, &in) ? (int)(gen % 0x3fffffffu) + 1 : aa_wifi_token();   /* below AA_WIFI_TOKEN */
 }
 /* arm 0 = disarm, 1 = poll, 2 = HMI snapshot. -2 = collecting initial reports, -1 = unavailable,
  * 0 = no phone, positive = generation of the device list with a phone in it. */

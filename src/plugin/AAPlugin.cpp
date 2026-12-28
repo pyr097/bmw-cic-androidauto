@@ -1136,7 +1136,7 @@ static int speech_scope() { return g_dra_mode ? g_aa_polling : g_live_disp; }
  * before its release). 2026-12-16: the CIC reset at a navigation prompt right after the
  * 0x58 request while FABNavi was already being written. HMI thread only (aux_tick). */
 #define SPEECH_ACK_MS   2000
-#define SPEECH_HOLD_MS  300
+#define SPEECH_HOLD_MS  100   /* bridge prompt chunks only: a longer hold delayed music return */
 #define SPEECH_RETRY_MS 1000
 #define SPEECH_TRIES    3
 enum { SP_IDLE = 0, SP_REQ, SP_ON, SP_REL };
@@ -1340,9 +1340,20 @@ static bool route_due(unsigned long start, unsigned long now) {
 static bool route_allowed(unsigned long age, bool shown, bool voice, bool writer, int conn) {
     return age <= 2500UL && shown && !voice && writer && conn == 0x80;
 }
+/* Writer gone while our connection is up: the connection is removed and the normal start brings both up
+ * again. After more than DSESS_MAX_LOST losses in one AA session: given up, the CIC's own source plays. */
+#define DSESS_MAX_LOST 5
+static volatile int g_dsess_lost;
+static bool dsess_gave_up() { return g_dsess_lost > DSESS_MAX_LOST && !g_dsess_conn; }
 static int dsess_dirty() {
     if (media_check_due() || route_due(g_start_route_ms, mono_ms())) return 1;
     if (g_renew_seen && mono_ms() - g_renew_at > RENEW_QUIET_MS) return 1;
+    if (dsess_want()) {
+        static unsigned long looked = 0;   /* once a second: is the writer still alive? */
+        const unsigned long now = mono_ms();
+        if (dsess_gave_up()) return g_dspaux_pid != 0;
+        if (g_dsess_conn && now - looked >= 1000UL) { looked = now; return 1; }
+    }
     return dsess_want() ? (!g_dsess_conn || g_dspaux_pid || file_exists(DRA_STALL_FLAG))
                         : (g_dsess_pid || g_dsess_conn || g_dsess_old || g_dspaux_pid || g_dspaux_set);
 }
@@ -1361,6 +1372,20 @@ static void dsess_rebuild(const char* why) {
     alog(why); alog_val("dsp audio: rebuild remove rc", rc);
     rc = media_request(g_dsess_conn);
     alog_val("dsp audio: rebuild build rc", rc); alog_val("dsp audio: handle", g_dsess_h);
+}
+/* HMI thread. A prompt or the Assistant is not interrupted: the removal waits for its end. */
+static void dsess_writer_check() {
+    if (g_dsess_pid > 0) {
+        int st = 0, r = waitpid(g_dsess_pid, &st, WNOHANG);
+        if (r == g_dsess_pid || (r < 0 && errno == ECHILD)) { alog_val("dsp audio: writer exited", st); g_dsess_pid = 0; }
+    }
+    if (g_dsess_pid || !g_dsess_conn || !dsess_want() || g_speech_have) return;
+    typedef int (*Connection)(void*, unsigned short, unsigned short);
+    int rc = ((Connection)iba_a(0x08b9d460UL))(iba_cm(0x760), g_dsess_h, (unsigned short)g_dsess_conn);
+    g_dsess_conn = 0; g_media_status = MEDIA_IDLE; g_start_route_ms = 0;
+    g_dsess_lost = g_dsess_lost + 1;
+    alog_val("dsp audio: writer lost, remove rc", rc); alog_val("dsp audio: writer lost, times", g_dsess_lost);
+    if (dsess_gave_up()) alog("dsp audio: writer keeps failing, no AA music until the next session");
 }
 /* HMI thread: retain ownership until a later tick reaps the child. */
 static int g_dspaux_timed_out;
@@ -1423,8 +1448,9 @@ static void dsess_apply() {
         }
     }
     if (g_dsess_old > 0) { int st = 0; if (waitpid(g_dsess_old, &st, WNOHANG) != 0) g_dsess_old = 0; }
-    if (g_dsess_pid > 0) { int st = 0; if (waitpid(g_dsess_pid, &st, WNOHANG) == g_dsess_pid) { alog_val("dsp audio: writer exited", st); g_dsess_pid = 0; } }
+    dsess_writer_check();
     if (dsess_want()) {
+        if (dsess_gave_up()) { dspaux_poll(); return; }
         if (g_dsess_conn && file_exists(DRA_STALL_FLAG)) dsess_rebuild("dsp audio: writer reports stall");
         if (!g_dsess_path) {                                 /* 1) choose the path */
             if (dspaux_poll() == -1) return;                 /* dec2 (or the last display's aux1) still running */
@@ -1478,7 +1504,7 @@ static void dsess_apply() {
     }
     g_media_status = MEDIA_IDLE; g_dsess_conn = 0; g_dsess_path = 0;
     if (g_dsess_pid > 0) { kill(g_dsess_pid, 15 /* SIGTERM */); alog_val("dsp audio: stop writer", g_dsess_pid); g_dsess_old = g_dsess_pid; }
-    g_dsess_pid = 0; g_dsess_ms = 0; g_dspaux_failed = 0;
+    g_dsess_pid = 0; g_dsess_ms = 0; g_dspaux_failed = 0; g_dsess_lost = 0;
     if (dspaux_poll() == -1) return;                         /* dec2 or aux1 still running */
     if (g_dspaux_set && !g_dsess_old) dspaux_start("aux1");  /* writer gone: AUX1 back */
 }
@@ -1490,6 +1516,7 @@ static volatile int g_aux_stop = 0;
 typedef int (*WatchFn)(int);
 static WatchFn g_watch;
 static fn_int g_idle_ms;
+static fn_int g_wireless = 0;              /* libcicaa: the last session was over Wi-Fi (optional export) */
 static volatile int g_auto_session, g_auto_shown, g_auto_ended, g_auto_reset;
 static volatile unsigned g_recover_since, g_job_since;
 /* Boot gate also for a manual Connect: a CIC still loading starves audio and video. */
@@ -1556,15 +1583,16 @@ static void load_lib() {
     if (lib) {
         g_idle_ms = (fn_int)dlsym(lib, "cicaa_idle_ms");
         g_watch = (WatchFn)dlsym(lib, "cicaa_watch");
+        g_wireless = (fn_int)dlsym(lib, "cicaa_wireless");
     }
 }
 struct AutoWatch {
     AaAuto state;
     unsigned tick, usb_since;
-    int watching, usb_up, ended, reset, blocked, checked, clamp_asked, clamp_held;
+    int watching, usb_up, ended, reset, blocked, checked, clamp_asked, clamp_held, phone_seen;
     void init(unsigned now) {
         state.init(now); tick = now; usb_since = 0;
-        watching = usb_up = blocked = checked = clamp_asked = clamp_held = 0;
+        watching = usb_up = blocked = checked = clamp_asked = clamp_held = phone_seen = 0;
         ended = g_auto_ended; reset = g_auto_reset;
     }
     void close() {
@@ -1590,12 +1618,12 @@ struct AutoWatch {
             g_manual_wait = 0; g_manual_go = 1; iba_queue(TASK_AUX);
         }
         if (reset != g_auto_reset) {
-            reset = g_auto_reset; blocked = state.paused = state.failures = 0;
+            reset = g_auto_reset; blocked = state.paused = state.failures = state.held = 0;
             state.reset_watch();
         }
         if (ended != g_auto_ended) {
             ended = g_auto_ended;
-            state.ended(now, g_auto_shown, g_auto_session, g_recover_n != 0);
+            state.ended(now, g_auto_shown, g_auto_session, g_recover_n != 0, g_wireless && g_wireless());
             if (state.paused) alog("autoconnect: waiting for unplug or manual Connect");
         }
         if (g_aa_polling || g_user_off || g_aux_stop) {
@@ -1605,7 +1633,7 @@ struct AutoWatch {
         if (g_recover_n && now - g_recover_since >= 600000u) {
             g_recover_n = g_recover_hidden = 0; alog("AA recovery window expired");
         }
-        if (blocked || (!g_recover_n && !file_exists(AAP_AUTO_ON))) { close(); return; }
+        if (!g_recover_n && !file_exists(AAP_AUTO_ON)) { close(); return; }
         if (!checked) {
             checked = 1;
             if (file_exists(AA_AUTO_MARK)) {
@@ -1625,22 +1653,34 @@ struct AutoWatch {
             load_lib();
             if (!g_watch) { state.observe(now, -1, false); alog("autoconnect: USB watch unavailable"); return; }
         }
-        if (!state.ready && !g_recover_n) return;
-        if (!clamp_asked) { clamp_asked = 1; g_clamp_read = 1; iba_queue(TASK_AUX); return; }
-        if (!g_clamp) {              /* car opened, not started: no automatic start (Connect still works) */
-            g_aux_job_connect = 0; state.device = 0;
-            if (!clamp_held) { clamp_held = 1; alog("autoconnect: ignition off, waiting for it"); }
-            return;
+        if (!state.ready && !g_recover_n && !blocked) return;
+        if (!blocked) {
+            if (!clamp_asked) { clamp_asked = 1; g_clamp_read = 1; iba_queue(TASK_AUX); return; }
+            if (!g_clamp) {              /* car opened, not started: no automatic start (Connect still works) */
+                g_aux_job_connect = 0; state.device = 0;
+                if (!clamp_held) { clamp_held = 1; alog("autoconnect: ignition off, waiting for it"); }
+                return;
+            }
+            if (clamp_held) { clamp_held = 0; alog("autoconnect: ignition on"); }
         }
-        if (clamp_held) { clamp_held = 0; alog("autoconnect: ignition on"); }
-        if (!connect_ready()) return;
         int token = g_watch(1);
         if (token == -2) { watching = 1; return; }
         if (token < 0) alog("autoconnect: USB watch failed");
         else watching = 1;
+        if (blocked) {
+            /* An interrupted start holds Autoconnect back; unplugging the phone lifts it, as the setting being on says
+             * it may start again. Kept armed only to see the phone go: a car started without a phone, or a phone that
+             * comes and goes on Wi-Fi, must not lift it (it is there against a CIC that restarts over and over). */
+            if (token > 0 && !(token & 0x40000000)) phone_seen = 1;
+            else if (!token && phone_seen) { blocked = phone_seen = 0; auto_clear_marks(); alog("autoconnect: phone unplugged, retry allowed"); }
+            return;
+        }
+        if (!connect_ready()) return;
         if (!state.observe(now, token, g_recover_n != 0)) { g_aux_job_connect = 0; return; }
         if (g_aux_job_connect && now - g_job_since >= 20000u) {
-            g_aux_job_connect = 0; state.paused = 1; alog("autoconnect: HMI timeout"); return;
+            /* The HMI executor was too slow to run the connect: drop it and queue again on the
+             * next tick. Pausing here left Autoconnect off until the phone was unplugged. */
+            g_aux_job_connect = 0; alog("autoconnect: HMI timeout, retrying"); return;
         }
         if (!g_aux_job_connect) {
             g_job_since = now; g_aux_job_connect = token; iba_queue(TASK_AUX);
@@ -1649,6 +1689,29 @@ struct AutoWatch {
 };
 static volatile int g_ptt_state = 0;
 
+/* Wireless Android Auto: aawifi runs while its switch is on and looks for the TP-Link stick itself. Aux thread only.
+ * It outlives HmiMain; a second one ends at once (so does one whose switch is off), hence the slow retry. */
+#define AAWIFI_RETRY_MS 30000u
+#define AAWIFI_CRASHES  5
+struct WifiHelper {
+    int pid, crashes; unsigned next;
+    void init(unsigned now) { pid = crashes = 0; next = now; }
+    void poll(unsigned now) {
+        if (pid > 0) {
+            int st = 0, r = waitpid(pid, &st, WNOHANG);
+            if (r != pid && !(r < 0 && errno == ECHILD)) return;
+            pid = 0; next = now + AAWIFI_RETRY_MS;
+            if (st) { alog_val("aawifi exited, status", st); if (++crashes == AAWIFI_CRASHES) alog("aawifi keeps failing: not started again until the CIC restarts"); }
+            return;
+        }
+        if (crashes >= AAWIFI_CRASHES || (int)(now - next) < 0) return;
+        next = now + 1000u;
+        if (!g_boot_calm || !file_exists(AAP_AAWIFI_ON) || !file_exists(AAP_AAWIFI) || !file_exists(AA_USB_NODE)) return;
+        pid = spawnl(P_NOWAIT, AAP_AAWIFI, AAP_AAWIFI, (char*)0);
+        if (pid < 0) { pid = 0; ++crashes; next = now + AAWIFI_RETRY_MS; alog_val("aawifi not started, errno", errno); }
+        else alog_val("aawifi started, pid", pid);
+    }
+};
 /* Aux thread: HmiMain does not answer. Says whether our own job hangs (and where) or HmiMain is busy with its own work
  * and never gets to it. At 1, 2, 4 and 8 s; the CIC restarts itself soon after. */
 static void job_watch() {
@@ -1668,7 +1731,7 @@ static void job_watch() {
 static int g_aux_tid = 0, g_aux_tid_ok = 0;
 static void* aux_thread(void*) {
     struct timespec t = {0, 100000000};
-    long start = mono_ms(); AutoWatch watch; watch.init((unsigned)start); int disp = 0, shown_once = 0, reclaim_armed = 0;
+    long start = mono_ms(); AutoWatch watch; watch.init((unsigned)start); WifiHelper wifi; wifi.init((unsigned)start); int disp = 0, shown_once = 0, reclaim_armed = 0;
     int find_pid = 0, find_done = 0, who_done = 0;
     while (!g_aux_stop && g_app) {
         nanosleep(&t, 0);
@@ -1702,6 +1765,7 @@ static void* aux_thread(void*) {
         if (want || !d || !g_aa_polling) g_ptt_at = 0;
         iba_queue((g_aux_job_connect || g_auto_unmark || speech_needs_tick() || dsess_dirty() || g_dsess_reclaim) ? TASK_AUX : 0);
         watch.poll((unsigned)mono_ms());
+        wifi.poll((unsigned)mono_ms());
         job_watch();
     }
     watch.close();
@@ -1970,6 +2034,9 @@ static bool status_prefix(const char* text, const char* prefix) {
     while (*prefix) if (*text++ != *prefix++) return false;
     return true;
 }
+static const char* waiting_text() {
+    return file_exists(AAP_AAWIFI_ON) && file_exists(AAP_AAWIFI) ? "Waiting for phone (Wi-Fi BMW AA) 20%" : "Waiting for phone 20%";
+}
 static const char* startup_step(const char* aa, bool picture, bool music, bool display) {
     if (str_eq(aa, "AA: resetting the phone's USB")) return "Reconnecting phone";
     if (picture) return "AA connected 100%";
@@ -1978,7 +2045,7 @@ static const char* startup_step(const char* aa, bool picture, bool music, bool d
     if (str_eq(aa, "AA: session active") || status_prefix(aa, "AA: video ")) return "Preparing video 50%";
     if (str_eq(aa, "starting...")) return "Starting AA 10%";
     if (str_eq(aa, "Waiting for phone on USB...") || status_prefix(aa, "AA: connect the phone ("))
-        return "Waiting for phone 20%";
+        return waiting_text();
     return "Connecting phone 30%";
 }
 static void aa_poll_body();
@@ -1993,7 +2060,7 @@ static void aa_poll_body() {
     g_live_user = 1; g_start_ask = 0; keymap_load();
     if (g_auto_session && g_recover_hidden) { g_live_user = 0; g_focus_left = 1; }   /* reconnect in the background */
     alog("=== AA session ===");
-    show_step(app, "Waiting for phone 20%");
+    show_step(app, waiting_text());
     const unsigned long initial_flips = aal1_flips(); /* cumulative across reconnects */
     int patch_tries = 0;
     g_patch_bad = 1;
@@ -2384,7 +2451,7 @@ static KeyHook g_kh[2] = {
 };
 static int g_keys_tried = 0, g_key_held = 0;
 static void key_forward(int v) {
-    if (!g_dra_mode || !g_aa_input || !g_aa_busy || !g_aa_busy()) return;
+    if (!g_dra_mode || !g_aa_input || !g_aa_busy || !g_aa_busy()) { g_key_held = 0; return; }   /* a key held when the session ended */
     int code = v == 1 ? 87 : v == 2 ? 88 : 0;             /* KEYCODE_MEDIA_NEXT / _PREVIOUS */
     if (!code) {                                           /* released */
         if (v == 0 && g_key_held) { g_aa_input(CICAA_IN_KEY, g_key_held, 0); g_key_held = 0; }

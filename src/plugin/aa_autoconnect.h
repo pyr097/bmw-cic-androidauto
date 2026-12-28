@@ -1,13 +1,14 @@
 #ifndef AA_AUTOCONNECT_H
 #define AA_AUTOCONNECT_H
 /* Timing policy for the auxiliary thread. Unsigned subtraction tolerates
- * monotonic millisecond wrap. No USB polling until the boot gate has opened. */
+ * monotonic millisecond wrap. No USB polling until the boot gate has opened, except to see the
+ * phone unplug while an interrupted start is being sat out. */
 struct AaAuto {
     unsigned start, sample, last_idle, quiet, since, last_end, failed_at;
-    int sampled, ready, calm, device, cooling, failures, watch_errors, paused;
+    int sampled, ready, calm, device, cooling, failures, watch_errors, paused, held;
     void init(unsigned now) {
         start = sample = now; last_idle = quiet = since = last_end = failed_at = 0;
-        sampled = ready = calm = device = cooling = failures = watch_errors = paused = 0;
+        sampled = ready = calm = device = cooling = failures = watch_errors = paused = held = 0;
     }
     bool boot(unsigned now, int idle_ms) {
         if (ready) return true;
@@ -29,19 +30,25 @@ struct AaAuto {
         return ready != 0;
     }
     void reset_watch() { device = watch_errors = 0; }
-    void ended(unsigned now, bool shown, bool automatic, bool lost) {
+    void ended(unsigned now, bool shown, bool automatic, bool lost, bool wireless = false) {
         last_end = now; cooling = 1; device = 0;
         if (shown || !automatic) failures = 0;
         else ++failures;
         paused = failures >= 2 || (shown && !lost);
+        held = wireless;
     }
+    /* A few failures retry after 10 s; after that once a minute, never for good: a transient
+     * io-usb outage must not leave Autoconnect silently off while its setting is on. */
     bool can_watch(unsigned now) const {
-        return watch_errors < 3 && (!watch_errors || now - failed_at >= 10000);
+        return !watch_errors || now - failed_at >= (watch_errors < 3 ? 10000u : 60000u);
     }
     bool observe(unsigned now, int token, bool recovering) {
         if (token < 0) { ++watch_errors; failed_at = now; device = 0; return false; }
         watch_errors = 0;
-        if (!token) { device = 0; paused = failures = 0; return false; }
+        /* An unplugged cable is the user's word for "start again". A Wi-Fi connection also goes at the end of every
+         * session and the phone is called again at once: it would undo the phone's own Exit. A cable or Connect does it. */
+        if (held && (token & 0x40000000) == 0 && token) held = paused = failures = 0;
+        if (!token) { device = 0; if (!held) paused = failures = 0; return false; }
         if (device != token) { device = token; since = now; return false; }
         if (paused || (cooling && now - last_end < 5000)) return false;
         return now - since >= (recovering ? 6000u : 2000u);

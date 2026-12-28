@@ -18,11 +18,14 @@
 #include "aa_core.h"
 #include "aa_usb.h"
 #include "aa_usb_recover.h"
+#include "aa_wifi.h"
 
 #define GOOGLE_VID 0x18d1
 #define AOA_PID_ACC 0x2d00
 #define AOA_PID_ACC_ADB 0x2d01
 #define APPLE_VID 0x05ac
+#define TPLINK_VID 0x2357     /* the Wi-Fi stick of aawifi: never asked for AOA, never taken for a phone */
+#define REALTEK_VID 0x0bda
 
 #define MAXDEV 32
 static usbd_device_instance_t g_inst[MAXDEV];
@@ -134,18 +137,19 @@ static struct usbd_pipe *open_ctl(struct usbd_device *dev)
     return p;
 }
 
+static unsigned g_try;   /* devices that refused AOA since the open: the search starts after them */
 static int find_inst(int vid_acc_only, usbd_device_instance_t *out)
 {
     int i, found = 0;
     pthread_mutex_lock(&g_mx);
     for (i = 0; i < g_ninst && !found; ++i) {
-        usbd_device_instance_t *d = &g_inst[i];
+        usbd_device_instance_t *d = &g_inst[(i + g_try) % (unsigned)g_ninst];
         unsigned v = d->ident.vendor, p = d->ident.device, c = d->ident.dclass;
         if (vid_acc_only) {
             if (v == GOOGLE_VID && (p == AOA_PID_ACC || p == AOA_PID_ACC_ADB) && d->iface == 0) { *out = *d; found = 1; }
         } else {
             /* phone candidates: not Apple, not hub/mass storage/HID/audio; MTP/PTP(6), vendor(ff), misc(0) */
-            if (v != APPLE_VID && c != 0x09 && c != 0x08 && c != 0x03 && c != 0x01 &&
+            if (v != APPLE_VID && v != TPLINK_VID && v != REALTEK_VID && c != 0x09 && c != 0x08 && c != 0x03 && c != 0x01 &&
                 (c == 0x06 || c == 0xff || c == 0x00 || c == 0xef) && d->iface == 0) { *out = *d; found = 1; }
         }
     }
@@ -447,6 +451,7 @@ static int still_dead(void)
 }
 /* The connection kept over a dead link: io-usb restarted if the phone is still stuck, else just closed.
  * usbd_disconnect only once io-usb is gone (it waits for a stuck one, not for a dead one). 0 or -1. */
+static int g_iousb_down;   /* stopped by us and not up again: the next open tries once more */
 static int dead_restart(void)
 {
     int rc;
@@ -463,6 +468,7 @@ static int dead_restart(void)
     pthread_mutex_lock(&g_mx); g_ninst = 0; pthread_mutex_unlock(&g_mx);
     g_dead = 0;
     rc = aa_iousb_start(LG);
+    g_iousb_down = rc != 0;
     aa_ehci_log(LG, rc == 0 ? "after the restart" : "after the failed restart");
     return rc;
 }
@@ -477,12 +483,20 @@ int aa_usb_open(aa_log_fn lg, aa_status_fn st, int wait_s, aa_transport_t *t)
     usbd_device_instance_t in;
     int rc, s, switched = 0, start_failed = 0, asked_s = -1, asked_gen = 0, asks = 0;
     LG = lg;
+    g_try = 0;
     take_bus();   /* the autoconnect watcher's connection is closed here, never reused */
     if (g_conn && dead_restart() != 0) return -1;
     memset(&cp, 0, sizeof cp);
     cp.vusb = USB_VERSION; cp.vusbd = USBD_VERSION;
-    cp.ident = &any; cp.funcs = &funcs; cp.connect_wait = USBD_CONNECT_WAIT;
+    cp.ident = &any; cp.funcs = &funcs; cp.connect_wait = g_iousb_down ? 5 : USBD_CONNECT_WAIT;
     rc = usbd_connect(&cp, &g_conn);
+    if (rc && g_iousb_down) {   /* (it may also have come up late) */
+        lg("USB io-usb still down: starting it again");
+        g_conn = 0;
+        if (aa_iousb_start(lg) != 0) return -1;
+        rc = usbd_connect(&cp, &g_conn);
+    }
+    if (!rc) g_iousb_down = 0;
     lg("USB usbd_connect rc=%d (%s)", rc, rc ? strerror(rc) : "ok");
     if (rc) return -1;
     memset(&hi, 0, sizeof hi);
@@ -493,6 +507,11 @@ int aa_usb_open(aa_log_fn lg, aa_status_fn st, int wait_s, aa_transport_t *t)
      * in the first moments of the session, and one of those starts failed during this walk (car 2026-12-25). */
     aa_iousb_learn();
     for (s = 0; s < wait_s; ++s) {
+        /* A phone on the cable goes first. None there, or only devices that refused AOA: the one on Wi-Fi is taken. */
+        if (!switched && !find_inst(1, &in) && (g_try || !find_inst(0, &in)) && aa_wifi_token()) {
+            lg("USB wait: a phone came over Wi-Fi");
+            return AA_USB_WIFI;
+        }
         if (find_inst(1, &in)) {
             if (!switched && !start_failed && g_aa_unclean) {
                 /* Left over from a session that ended without a goodbye: only a USB reset ends it. */
@@ -540,7 +559,10 @@ int aa_usb_open(aa_log_fn lg, aa_status_fn st, int wait_s, aa_transport_t *t)
                 if (++start_failed >= AOA_START_TRIES) switched = 1;
                 lg("AOA START failed, attempt %d of %d", start_failed, AOA_START_TRIES);
             }
-            else if (rc == -2) { lg("USB device is not AOA capable (vid=%04x)", (unsigned)in.ident.vendor); }
+            else {
+                if (rc == -2) lg("USB device is not AOA capable (vid=%04x)", (unsigned)in.ident.vendor);
+                ++g_try;   /* another device may be the phone */
+            }
         }
         if (s % 10 == 0) {
             char m[64];

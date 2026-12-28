@@ -26,6 +26,7 @@
 #include "aa_core.h"
 #include "aa_usb.h"
 #include "aa_usb_recover.h"
+#include "aa_wifi.h"
 #include "cic_entropy.h"
 #include "aap_paths.h"
 #include "aap_alog.h"
@@ -159,6 +160,32 @@ static void session_prio(void)
 static void session_prio(void) {}
 #endif
 
+/* The phone, from the cable or from Wi-Fi. 0: *t is ready. */
+static volatile int g_wireless;          /* the last session was one over Wi-Fi */
+int cicaa_wireless(void) { return g_wireless; }
+static int open_phone(aa_transport_t *t)
+{
+    int rc, i, wait_s = aa_wifi_on() ? 60 : 30;   /* Bluetooth, joining the Wi-Fi: takes longer than a cable */
+    for (i = 0; i < 3; ++i) {
+        rc = aa_usb_open(lg, st, wait_s, t);
+        if (rc == AA_USB_WAS_RESET) {   /* at most once: aa_usb_open clears the reason */
+            aa_usb_close();
+            sleep(3);
+            rc = aa_usb_open(lg, st, wait_s, t);
+        }
+        if (rc != AA_USB_WIFI) return rc;
+        aa_usb_close();                  /* io-usb is not needed for it */
+        st("AA: phone over Wi-Fi");
+        if (aa_wifi_open(lg, t) == 0) { g_wireless = 1; return 0; }
+    }
+    return -1;
+}
+static void close_phone(void)
+{
+    aa_wifi_close();
+    aa_usb_close();
+}
+
 static void *worker(void *arg)
 {
     aa_transport_t t;
@@ -196,28 +223,26 @@ static void *worker(void *arg)
     {
         extern int g_aa_stale_frames;
         extern int g_aa_lost;
+        extern int g_aa_unclean;
         int tries;
+        g_wireless = 0;
         g_aa_lost = 0;
         for (tries = 0; tries < 2; ++tries) {
             g_aa_stale_frames = 0;
-            int opened = aa_usb_open(lg, st, 30, &t);
-            if (opened == AA_USB_WAS_RESET) {   /* at most once: aa_usb_open clears the reason */
-                aa_usb_close();
-                sleep(3);
-                opened = aa_usb_open(lg, st, 30, &t);
-            }
+            int opened = open_phone(&t);
             if (opened != 0) {
                 snprintf(g_result, sizeof g_result, "no Android Auto phone detected");
                 st("No phone");
-                aa_usb_close();
+                close_phone();
                 break;
             }
             stage = aa_session(&t, &pki, lg, st, sum, sizeof sum);
-            snprintf(g_result, sizeof g_result, "stage %d/7: %s", stage, sum);
+            snprintf(g_result, sizeof g_result, "stage %d/7%s: %s", stage, g_wireless ? " (Wi-Fi)" : "", sum);
+            if (g_wireless) g_aa_unclean = 0;   /* a USB reset on the next cable would not help */
             /* V61 (issue 45): no version answer or no TLS, and frames of an old session seen:
                the phone is stuck in the session that broke. USB reset of the phone and one
                more attempt (it enumerates again and starts AA afresh). */
-            if (tries == 0 && stage <= 1 && g_aa_stale_frames > 0) {
+            if (!g_wireless && tries == 0 && stage <= 1 && g_aa_stale_frames > 0) {
                 lg("V61 phone stuck in an old session (%d stale frames) -> USB reset, retry", g_aa_stale_frames);
                 st("AA: resetting the phone's USB");
                 aa_usb_reset();
@@ -226,7 +251,7 @@ static void *worker(void *arg)
                 continue;
             }
             st(stage >= 7 ? "Session ended" : "Session ended with error");
-            aa_usb_close();
+            close_phone();
             break;
         }
     }
@@ -242,6 +267,7 @@ int cicaa_start(void)
     pthread_attr_t a;
     pthread_t t;
     if (g_busy) return 1;
+    aa_input_reset();
     g_busy = 1;
     g_result[0] = 0;
     snprintf(g_status, sizeof g_status, "starting...");

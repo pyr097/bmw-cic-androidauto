@@ -53,6 +53,7 @@ static const char* const kAapTexts[] = {
 #endif
  AAP_ROW("Starting AA 10%", "Arrancando AA 10%", "AA startet 10%", "Démarrage AA 10%", "Avvio AA 10%", "AA starten 10%", "A iniciar AA 10%", "Uruchamianie AA 10%"),
  AAP_ROW("Waiting for phone 20%", "Esperando móvil 20%", "Warte auf Telefon 20%", "Attente du téléphone 20%", "Attesa telefono 20%", "Wachten op telefoon 20%", "A aguardar telemóvel 20%", "Czekam na telefon 20%"),
+ AAP_ROW("Waiting for phone (Wi-Fi BMW AA) 20%", "Esperando móvil (Wi-Fi BMW AA) 20%", "Warte auf Telefon (WLAN BMW AA) 20%", "Attente du téléphone (Wi-Fi BMW AA) 20%", "Attesa telefono (Wi-Fi BMW AA) 20%", "Wachten op telefoon (wifi BMW AA) 20%", "A aguardar telemóvel (Wi-Fi BMW AA) 20%", "Czekam na telefon (Wi-Fi BMW AA) 20%"),
  AAP_ROW("Connecting phone 30%", "Conectando móvil 30%", "Verbinde Telefon 30%", "Connexion du téléphone 30%", "Connessione telefono 30%", "Telefoon verbinden 30%", "A ligar telemóvel 30%", "Łączenie telefonu 30%"),
  AAP_ROW("Preparing video 50%", "Preparando vídeo 50%", "Video vorbereiten 50%", "Préparation vidéo 50%", "Preparazione video 50%", "Video voorbereiden 50%", "A preparar vídeo 50%", "Przygotowanie wideo 50%"),
  AAP_ROW("Preparing music 70%", "Preparando música 70%", "Musik vorbereiten 70%", "Préparation musique 70%", "Preparazione musica 70%", "Muziek voorbereiden 70%", "A preparar música 70%", "Przygotowanie muzyki 70%"),

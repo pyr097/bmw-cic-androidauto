@@ -119,15 +119,15 @@ static int audio_uint(const unsigned char *b,size_t n,unsigned f,unsigned long *
         }
     } return 0;
 }
-/* v17 BT1: media (ch4) is NOT announced by default, so the phone plays music
- * over its Bluetooth A2DP link to the car. Speech (ch5), system (ch6) and the
- * mic (ch7) stay: Samsung ends the session with "No audio playback service"
- * if no audio sink is announced. usb_media.on restores the ch4 announcement. */
-/* v54: user wants ALL AA audio over USB -> DSP (BT route steals focus); calls stay on
- * HFP. Media ch4 is announced by default now; usb_media.off disables it again. */
+/* v17 BT1: media (ch4) may be left unannounced so the phone plays music over
+ * its Bluetooth A2DP link to the car. Speech (ch5), system (ch6) and the mic
+ * (ch7) always stay: Samsung ends the session with "No audio playback
+ * service" if no audio sink is announced. */
+/* v54: all AA audio over the music DSP (dra300) over USB; calls stay on HFP.
+ * Only while aaaudio.on exists; the default is BT Audio. */
 static int g_usb_media;
-/* v56 AAC1: media ch4 announced as AAC-LC (codec 2) so the phone encodes; raw AUs go
- * to the DSP M4AC path exactly like the working MP4 test video. aac.off -> PCM again. */
+/* v56 AAC1: media ch4 could be announced as AAC-LC (codec 2). The current
+ * AA Audio path uses PCM (aadsp ring writer). */
 static int g_aac;
 /* Japan/Korea/Asia CIC (CicHighAsnSecond): no connection plays the AA voice there (issues 44/144). */
 static int asn_cic(void)

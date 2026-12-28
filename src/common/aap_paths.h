@@ -4,7 +4,7 @@
  * the plugin's buttons (aaaudio.on, autoconnect.on). */
 #ifndef AAP_PATHS_H
 #define AAP_PATHS_H
-#define AAP_VERSION   "1.1.4-rc2"
+#define AAP_VERSION   "1.1.4-rc2-wifi1"
 #define AAP_DIR       "/mnt/hbdebug/aap"            /* HDD: binaries + certificate (installer) */
 #define AAP_HD_ON   AAP_DIR "/hd.on" /* installed after a verified C1A or C13 HD patch */
 #define AAP_SD_ONLY "/dev/shmem/aap.sd-only" /* retry SD on next connection until reboot */
@@ -15,6 +15,8 @@
 #define AAP_AUTO_ON   AAP_DIR "/autoconnect.on"     /* exists = autoconnect (menu button; default off) */
 #define AAP_AAUDIO_ON AAP_DIR "/aaaudio.on"         /* exists = AA audio over USB (music DSP); missing = BT audio */
 #define AAP_LIB       AAP_DIR "/libcicaa.so"
+#define AAP_AAWIFI    AAP_DIR "/aawifi"             /* wireless Android Auto: drives the TP-Link Archer T2UB Nano (third_party/aawifi) */
+#define AAP_AAWIFI_ON AAP_DIR "/aawifi.on"          /* exists = aawifi runs and owns the stick (installer; aawifi.off on the stick) */
 #define AAP_LIVE      AAP_DIR "/cicaalive"
 #define AAP_DSPLOAD   AAP_DIR "/dspload"
 #define AAP_AADSP     AAP_DIR "/aadsp"              /* music DSP (dra300) helper: PCM writer, AUX-in 0x80 -> decoder 3 */

@@ -6,7 +6,7 @@
 #  1. Copies existing AAPlugin logs from the CIC to the stick (AALOGS/) and
 #     deletes them from the CIC.
 #  2. Installs every file that differs from the stick payload (AAP/):
-#       HDD   /mnt/hbdebug/aap : libcicaa.so libaahmi.so cicaalive dspload aadsp hu.crt hu.key
+#       HDD   /mnt/hbdebug/aap : libcicaa.so libaahmi.so cicaalive dspload aadsp aawifi hu.crt hu.key
 #                                dvd_dm642_aa.bin (patched from the car's own DSP image)
 #       flash /mnt/EFS_RO/Hmi/data/ro/Plugins/AAP : AAPlugin.so .xml .manifest
 #       alt   /mnt/hbuser/*/ro/Plugins/AAP (if present) : AAPlugin.xml .manifest
@@ -215,9 +215,12 @@ backups() {
   for X in xml manifest; do previous "$D" "$D/.install-prev" "AAPlugin.$X" 644 || BAD=1; done
   rmdir "$D/.install-prev" || BAD=1
  done
- for X in libcicaa.so libaahmi.so texts.bin cicaalive dspload aadsp hu.crt hu.key h264blob.bin dvd_dm642_aa.bin hd.on; do
-  case "$X" in hu.*) MODE=600;; cicaalive|dspload|aadsp) MODE=755;; *) MODE=644;; esac
+ for X in libcicaa.so libaahmi.so texts.bin cicaalive dspload aadsp aawifi hu.crt hu.key h264blob.bin dvd_dm642_aa.bin hd.on; do
+  case "$X" in hu.*) MODE=600;; cicaalive|dspload|aadsp|aawifi) MODE=755;; *) MODE=644;; esac
   previous "$DIR" "$PREV" "$X" "$MODE" || BAD=1
+ done
+ for X in rtl8821c_fw.bin rtw8821c_fw.bin rtl8821c_config.bin; do   # firmware of the Wi-Fi stick
+  previous "$DIR/fw" "$PREV" "$X" 644 || BAD=1
  done
  [ "$BAD" = 0 ]
 }
@@ -252,6 +255,15 @@ prog "30 INSTALLING CICAALIVE"
 inst "$PAY/cicaalive" "$DIR/cicaalive" 755 || { flush; exit 82; }
 inst "$PAY/dspload" "$DIR/dspload" 755 || { flush; exit 82; }
 inst "$PAY/aadsp" "$DIR/aadsp" 755 || { flush; exit 82; }
+# Wireless Android Auto (TP-Link Archer T2UB Nano): the program and the stick's firmware. Runs only while aawifi.on exists.
+if [ -s "$PAY/aawifi" ]; then
+ inst "$PAY/aawifi" "$DIR/aawifi" 755 || { flush; exit 82; }
+ [ -d "$DIR/fw" ] || mkd "$DIR/fw" || { echo "WRITE_FAILED $DIR/fw"; flush; exit 82; }
+ for F in "$PAY"/fw/*.bin; do
+  [ -f "$F" ] || continue
+  inst "$F" "$DIR/fw/${F##*/}" 644 || { flush; exit 82; }
+ done
+fi
 if [ -s "$USB/AAHU.CRT" ] && [ -s "$USB/AAHU.KEY" ]; then
  inst "$USB/AAHU.CRT" "$DIR/hu.crt" 600 || { flush; exit 82; }
  inst "$USB/AAHU.KEY" "$DIR/hu.key" 600 || { flush; exit 82; }
@@ -307,7 +319,10 @@ if [ -f "$CPLD/dspload" ] && cp "$CPLD/dspload" "$CV" && chmod 755 "$CV" && "$V"
  elif "$CV" image 2026684; then            # CIC 0947B (2009)
   SB="$CPLD/h264blob_2026684.bin"; DSPMODEL=2026684; DSPSIZE=2026684
  else
-  echo DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE; prog "ERR UNKNOWN DSP IMAGE"; flush; exit 83
+  echo DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE
+  prog "46 COPYING DSP IMAGE TO USB"
+  dump /mnt/EFS_RO/DSP/DM642/dvd_dm642.bin dvd_dm642.bin 46 "COPYING DSP IMAGE"
+  prog "ERR UNKNOWN DSP IMAGE"; flush; exit 83
  fi
  echo "CPR_BLOB_FILE $SB"
  if [ -f "$SB" ] && "$CV" blob "$SB"; then
@@ -335,12 +350,6 @@ if [ -f "$CPLD/dspload" ] && cp "$CPLD/dspload" "$CV" && chmod 755 "$CV" && "$V"
   else echo "CPR_DSP_PATCH_FAILED rc=$RC: STOPPED (no fallback to libavc)"; prog "ERR CPR DSP PATCH FAILED RC $RC"; flush; exit 87; fi
  else echo "CPR_BLOB_BAD: STOPPED (no fallback to libavc)"; prog "ERR CPR BLOB REFUSED"; flush; exit 87; fi
 else echo "CPR_DSP_MISSING: no cpldsp/ on the stick: STOPPED"; prog "ERR NO DSP DECODER ON THE STICK"; flush; exit 87; fi
-if [ -z "$DSPP" ]; then
- echo DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE
- prog "46 COPYING DSP IMAGE TO USB"
- dump /mnt/EFS_RO/DSP/DM642/dvd_dm642.bin dvd_dm642.bin 46 "COPYING DSP IMAGE"
- flush; exit 83
-fi
 inst /tmp/aap_dsp.bin "$DIR/dvd_dm642_aa.bin" 644 || { flush; exit 83; }
 rm -f /tmp/aap_dsp.bin
 if [ "$HDREADY" = 1 ]; then
@@ -355,7 +364,7 @@ fi
 
 # ---- 2a'. flash copy for HmiMain support: always (once per stick, an existing copy is kept).
 # HmiMain is not a file on the CIC (it lives in the second boot image), so the raw flash
-# is copied (read only): tools/hmi_profile.py --extract fs0.img HmiMain
+# is copied (read only): tools/dev/hmi_profile.py --extract fs0.img HmiMain
 # hmi_profile.txt (written by the plugin) says which profile matched at its last run.
 HP=
 [ -f "$DIR/hmi_profile.txt" ] && { read HP < "$DIR/hmi_profile.txt"; echo "HMI_PROFILE $HP"; }
@@ -551,6 +560,13 @@ for N in keymap vlead_ms video driver gps dra300_ms dra300_packs maxfps; do
  if "$V" verify "$DIR/$N.txt" "$F"; then echo "SETTING_SAME $N.txt"
  else apply_one "$F" "$DIR/$N.txt" 644 "" || echo "WARNING SETTING_FAILED $N.txt"; fi
 done
+# Wireless Android Auto: on by default. aawifi.off on the stick root turns it off (the TP-Link is then free for CarPlay).
+# aawifi sees the switch go by itself; switching on needs no restart either.
+if [ -f "$USB/aawifi.off" ] || [ -f "$USB/AAWIFI.OFF" ]; then
+ if [ -f "$DIR/aawifi.on" ]; then rm -f "$DIR/aawifi.on" && echo "SWITCH_OFF aawifi.on"; else echo "SWITCH_SAME aawifi off"; fi
+elif [ -f "$DIR/aawifi" ] && [ ! -f "$DIR/aawifi.on" ]; then
+ : > "$DIR/aawifi.on" && echo "SWITCH_ON aawifi.on" || echo "WARNING SWITCH_FAILED aawifi.on"
+fi
 # Test switches (flag files): segt.on on the stick root -> installed, missing -> removed.
 for N in segt; do
  if [ -f "$USB/$N.on" ] || [ -f "$USB/$N.ON" ]; then
@@ -582,6 +598,9 @@ settings_check() {
  echo "plugin_files=$(have "$TARGET/AAPlugin.so")"
  echo "runtime=$(have "$DIR/libcicaa.so")"
  echo "certificate=$(have "$DIR/hu.crt")"
+ echo "aawifi=$(have "$DIR/aawifi")"
+ if [ -f "$DIR/aawifi.on" ]; then echo aawifi_switch=on; else echo aawifi_switch=off; fi
+ echo "aawifi_firmware=$(have "$DIR/fw/rtw8821c_fw.bin")"
  HP=missing; [ -f "$DIR/hmi_profile.txt" ] && read HP < "$DIR/hmi_profile.txt"
  echo "hmi_profile=$HP"
  CT=

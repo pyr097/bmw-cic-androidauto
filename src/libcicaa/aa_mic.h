@@ -163,7 +163,7 @@ static void *voice_thread(void *arg)
     fd = snd_pcm_file_descriptor(pcm, SND_PCM_CHANNEL_PLAYBACK);
     g_play_prefill = 1; g_play_prefill_ms = mic_ms();
     if (g_mic_lg) g_mic_lg("voice: AA speech -> playback device %d FABNavi (frag %d)", VOICE_DEV, frag);
-    while (g_play_run || g_aring->wpos[1] - rpos >= (unsigned)frag) {
+    while (g_play_run) {   /* cleared only when nothing is left to play, or by mic_session_end */
         unsigned w = g_aring->wpos[1], i;
         const unsigned char *d = aring_data((aring_hdr *)g_aring, 1);
         if (w - rpos > ARING_CH) rpos = w - ARING_CH / 2;               /* fell behind */
@@ -224,6 +224,12 @@ static void voice_start(void)
 
 /* Speech mode, evaluated in every session-loop pass (mic_poll, <= 20 ms), so AA voice and
  * prompts can play without capture. Hold the mic route for 4 s unless a reply arrives. */
+/* Short gaps between prompt chunks keep the route; after the last write hold it only until
+ * the FABNavi device (up to 0.38 s buffered) has drained. 1 s made music return ~1 s late. */
+/* shortcut: prompt chunks >400 ms apart (200 in the fork; Wi-Fi is less even) drop the voice route;
+ * track AA audio focus if a multi-part prompt gets cut. */
+#define VOICE_GAP_MS  400u
+#define VOICE_TAIL_MS 300u
 static unsigned g_last_w1, g_last_voice_ms;
 static void speech_tick(void)
 {
@@ -233,7 +239,7 @@ static void speech_tick(void)
         if (w1 != g_last_w1) { g_last_w1 = w1; g_last_voice_ms = now; }
         if (g_play_run && !g_play_alive) g_play_rpos = w1;               /* the device did not open: nobody plays this prompt */
         voice = g_aring->active[1] || (g_play_run && w1 != g_play_rpos) ||
-                now - g_last_voice_ms < 1000 || now - g_last_play_ms < 600;
+                now - g_last_voice_ms < VOICE_GAP_MS || now - g_last_play_ms < VOICE_TAIL_MS;
     }
     hold = (int)(g_mic_hold_until - now) > 0;
     want = g_mic_on ? 1 : voice ? 2 : hold ? 1 : 0;   /* 1: microphone connection; 2: voice connection (the answer beats the hold) */
@@ -425,6 +431,7 @@ static void mic_session_end(void)
 {
     g_mic_on = 0; g_mic_hold_until = 0; g_mic_unacked = 0;
     g_speech_want = 0; g_play_run = 0;
+    if (g_aring) g_play_rpos = g_aring->wpos[1];   /* the rest of a cut prompt is not for the next session */
 }
 
 /* Plugin: AA picture shown (1) / gone (0). Capture is held for the whole picture time. */

@@ -50,12 +50,15 @@ done
 if [ -f "$DIR/dspload" ]; then cp "$DIR/dspload" "$V" && chmod 755 "$V"
 elif [ -f "$MARK/dspload" ]; then cp "$MARK/dspload" "$V" && chmod 755 "$V"; fi
 
-# ---- 1. logs ----
+# ---- 1. logs ---- (a failed or short copy stays on the CIC)
+KEEP=0
 if [ -d "$DIR/logs" ]; then
  [ -d "$USB/AALOGS" ] || mkdir "$USB/AALOGS"   # no mkdir -p on every CIC
  for F in "$DIR"/logs/*; do
   [ -f "$F" ] || continue
-  cp "$F" "$USB/AALOGS/${F##*/}" && echo "LOG_COPIED ${F##*/}"
+  if cp "$F" "$USB/AALOGS/${F##*/}" && { [ ! -x "$V" ] || "$V" verify "$USB/AALOGS/${F##*/}" "$F"; }; then
+   rm -f "$F"; echo "LOG_COPIED ${F##*/}"
+  else KEEP=1; echo "LOG_RETAINED ${F##*/} (stick full?)"; fi
  done
 fi
 flush
@@ -77,7 +80,13 @@ for ALT in /mnt/hbuser/*/ro/Plugins/AAP; do
 done
 
 # ---- 3. HDD folder ----
-if [ -d "$DIR" ]; then
+if [ "$KEEP" = 1 ]; then
+ for F in "$DIR"/* "$DIR"/.[!.]*; do
+  [ -e "$F" ] && [ "$F" != "$DIR/logs" ] || continue
+  rm -rf "$F" && CHANGED=1 || echo "HDD_REMOVE_FAILED $F"
+ done
+ echo "HDD_REMOVED_LOGS_KEPT $DIR/logs - free the stick and run this again"
+elif [ -d "$DIR" ]; then
  rm -rf "$DIR" && { echo "HDD_REMOVED $DIR"; CHANGED=1; } || echo "HDD_REMOVE_FAILED $DIR"
 else
  echo "HDD_NOT_PRESENT"
