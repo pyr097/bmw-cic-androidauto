@@ -37,8 +37,8 @@ Check these five things first:
 
 ## Step 1. Prepare the USB stick
 
-1. [Build](building.md) `AAPlugin-<version>.zip`: this fork has no ready-made downloads. Do not take
-   `AAPlugin-Uninstaller`.
+1. Download `AAPlugin-<version>.zip` from the [latest release](https://github.com/pyr097/bmw-cic-androidauto/releases/latest). Do not take
+   `AAPlugin-Uninstaller`, and do not use the green **Code → Download ZIP** button: that is the source code.
 2. Format the stick as **FAT32**.
 3. Extract the zip and copy **its content** to the stick, not inside another folder.
 4. If `AAHU.CRT` and `AAHU.KEY` were not in the zip, copy yours next to `copie_scr.sh`.
@@ -94,7 +94,7 @@ them on the stick: a file that is missing goes back to its default.
 
 ## Uninstall
 
-1. [Build](building.md) `AAPlugin-Uninstaller-<version>.zip`.
+1. Download `AAPlugin-Uninstaller-<version>.zip` from the [latest release](https://github.com/pyr097/bmw-cic-androidauto/releases/latest).
 2. Extract it to an **empty** FAT32 stick. Do not mix it with the installer.
 3. With the CIC fully started, plug in the stick and wait. There is no progress screen: the CIC
    restarts by itself.

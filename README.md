@@ -79,7 +79,8 @@ More CIC versions are supported. [Find your CIC version](docs/guide/cic-version.
 
 ## Install
 
-This repository has the source only. [Build the zips](#building) first.
+**Download the zips from the [latest release](https://github.com/pyr097/bmw-cic-androidauto/releases/latest)**, or [build them yourself](#building). Do not use the green
+**Code → Download ZIP** button: that is the source code.
 
 1. Extract `AAPlugin-<version>.zip` to the root of an empty FAT32 USB stick.
 2. Start the car and wait until the CIC has **fully started**.
