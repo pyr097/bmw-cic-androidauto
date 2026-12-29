@@ -20,9 +20,10 @@ static int open(const char*,int,int){return -1;} static void close(int){} static
 static void tui_keys_release(const char*){} static void menu_restore(){} static void aal1_handback(const char*){}
 static int hides; static void menu_hide_for_video(){++hides;}
 static int g_cam_view,g_live_disp=1,g_live_user=1,g_focus_left,g_aa_polling=1,g_cam_took_aa,g_parked,g_park_want,g_l1_shown=1;
-static long g_cam_gone_ms,g_focus_left_ms;
+static long g_cam_gone_ms; static long g_focus_left_ms;
 """ + guard + r"""
 static void run(int app,int ms){ front=app; for(;ms>0;ms-=250){ now_ms+=250; cam_tick(); } }
+static void lose(int app){ run(app,250); g_live_user=0; g_focus_left=1; g_focus_left_ms=now_ms; }
 static void reset(){ g_live_disp=g_live_user=1; g_park_want=g_parked=g_focus_left=0; the_app.opened=hides=0; run(15,5000); }
 int main(){
     /* plain reverse: AA comes back, also when the main menu is the application before and after */
@@ -52,6 +53,20 @@ int main(){
     assert(the_app.opened==1 && !g_live_user && g_park_want);
     /* no view: opened once */
     reset(); aa_page_open(&the_app); run(9,2000); assert(the_app.opened==1);
+    /* issue 239: focus lost, telephone 7 s later, Multimedia again and no event -> AA back, after 1 s of it */
+    lose(6); run(6,6900); run(3,19000); run(6,750); assert(!g_live_user); run(6,250); assert(g_live_user && !g_focus_left);
+    /* the telephone comes right back over AA: not fought */
+    run(6,1000); lose(6); run(3,3000); run(6,9000); assert(!g_live_user);
+    /* a later call is a normal one again */
+    g_live_user=1; g_focus_left=0; run(6,20000); lose(6); run(3,3000); run(6,2000); assert(g_live_user);
+    /* MENU, another application in between, or the telephone long after AA was left: the user's */
+    run(6,9000); lose(6); run(15,1000); run(6,5000); assert(!g_live_user);
+    lose(6); run(3,3000); run(15,1000); run(6,5000); assert(!g_live_user);
+    lose(6); run(6,12000); run(3,3000); run(6,5000); assert(!g_live_user);
+    /* session gone during the call */
+    lose(6); run(3,3000); g_aa_polling=0; run(6,1000); g_aa_polling=1; run(6,5000); assert(!g_live_user);
+    /* reverse during the call */
+    lose(6); run(3,5000); run(11,5000); run(3,2000); run(6,2000); assert(g_live_user);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
@@ -60,4 +75,4 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = path.with_suffix(".exe")
     subprocess.run(["g++", "-std=c++98", str(path), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-print("PASS camera guard: reverse, MENU during the view, bounced view, later view, other application, AA started under the view")
+print("PASS camera guard: reverse, MENU during the view, bounced view, later view, other application, AA started under the view, phone call")

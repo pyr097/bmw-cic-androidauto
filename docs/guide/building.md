@@ -39,6 +39,21 @@ Cloned without `--recursive`? Run `git submodule update --init third_party/mbedt
 | `builds/AAPlugin-<version>.zip` | The same plus licenses |
 | `builds/AAPlugin-Uninstaller-<version>.zip` | Made by `python tools/build/build_uninstaller.py`, after a build |
 
+## Building with your own QNX
+
+With Momentics 6.3.x but without TI's DSP tools, reuse the video decoder of a release zip:
+
+```bat
+set QNX_HOST=C:/QNX630/host/win32/x86
+set QNX_TARGET=C:/QNX630/target/qnx6
+set PREBUILT_DSP_ZIP=C:/path/AAPlugin-1.1.4-rc8-wifi3.zip
+python tools/build/build.py
+python tools/build/build_uninstaller.py
+python tools/build/build_uninstaller.py --full
+```
+
+`aawifi` is used as delivered; its source is in `third_party/aawifi`.
+
 ## Docker
 
 No QNX licence needed: the image uses Debian's open-source SH4 GCC in place of Momentics (see `tools/build/open/`).
@@ -57,7 +72,7 @@ The only file to supply is the DSP video decoder. Put one of these in `toolchain
 On WSL keep the repository on the Linux disk, not under `/mnt/c`.
 
 > [!WARNING]
-> Builds made with the open toolchain have not been tried in a car yet, only in the [emulator](emulator.md). Keep the official release and the
+> Builds made with the open toolchain have had little car testing. Keep the official release and the
 > uninstaller stick at hand.
 
 `tools/build/open/include/` has our own declarations of the QNX functions, with structure layouts checked against the

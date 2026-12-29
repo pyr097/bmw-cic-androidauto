@@ -287,6 +287,7 @@ static void *cm_thread(void *u)
 /* fault handler / exit: nothing of the screen is ours here (the plugin hands L1 back) */
 static void cm_emergency(void)
 {
+    cpr_clock_off();
     unlink(AAP_ST_SHM);
 }
 

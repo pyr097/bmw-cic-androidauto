@@ -4,7 +4,8 @@
 #include "aa_core.h"
 
 /* One log line with the EHCI controller's PCI status, command, status and port registers. Only reads. */
-void aa_ehci_log(aa_log_fn lg, const char *when);
+/* 1 if every port was read and none has power (a healthy CIC keeps its glovebox port powered on OHCI 0), else 0. */
+int aa_ehci_log(aa_log_fn lg, const char *when);
 /* usbPowerMonitor's power status (read only). only_change: log only when it differs from the last read
  * (also the first one). 1 if logged. */
 int aa_usb_power_log(aa_log_fn lg, const char *when, int only_change);

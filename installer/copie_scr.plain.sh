@@ -3,8 +3,7 @@
 # (the CIC executes /fs/usb0/copie_scr.sh, encoded, when the stick is plugged
 # in after the CIC has fully started; a stick already in at boot is not run).
 #
-#  1. Copies existing AAPlugin logs from the CIC to the stick (AALOGS/) and
-#     deletes them from the CIC.
+#  1. Checks that the CIC's hard disk has room for the files.
 #  2. Installs every file that differs from the stick payload (AAP/):
 #       HDD   /mnt/hbdebug/aap : libcicaa.so libaahmi.so cicaalive dspload aadsp aawifi hu.crt hu.key
 #                                dvd_dm642_aa.bin (patched from the car's own DSP image)
@@ -13,7 +12,9 @@
 #  3. Removes the old development plugin (Plugins/CMD with CicMenuDemo.so),
 #     backing it up to the stick (AALEGACY/).
 #  4. Removes retired AA settings from the HDD after installation.
-#  5. Reboots only for payload changes, never for cleanup alone.
+#  5. Copies existing AAPlugin logs from the CIC to the stick (AALOGS/) and
+#     deletes them from the CIC. Before step 2 only if the disk is full.
+#  6. Reboots only for payload changes, never for cleanup alone.
 # Its own report goes to the stick only: AAINSTALL.TXT.
 # Progress is shown on the CIC screen by AAP/aapsplash (independent of the HMI,
 # shows its own layer-manager displayable); it reads /tmp/aap_progress and quits on its own.
@@ -46,7 +47,7 @@ V=/tmp/aap_dspload
 [ -d "$PAY" ] || exit 0
 echo "AAPlugin installer @VERSION@ (verified rollback v1)" > "$LOG" || exit 80
 exec >> "$LOG" 2>&1
-flush() { /bin/sync 2>/dev/null; sync 2>/dev/null; }
+flush() { [ "${STUCK:-0}" = 1 ] && return 0; /bin/sync 2>/dev/null; sync 2>/dev/null; }
 # mkd DIR: mkdir -p that never touches existing ancestors. On some CICs "mkdir -p"
 # tries /mnt first and gets ENOSYS ("Function not implemented"), which aborted the install.
 mkd() {
@@ -85,7 +86,9 @@ finish() {
  else
   echo "INSTALL_ERROR rc=$RC"
   echo "INSTALL: STOPPED rc=$RC step=\"${STEP#* }\" previous_version=$BACK"
-  prog "ERR ERROR $RC - SEE AAINSTALL.TXT"; sleep 3
+  prog "ERR ${ERRTXT:-ERROR $RC} - SEE AAINSTALL.TXT"; sleep 3
+  flush
+  [ "${LOGS_DONE:-}" = 0 ] && logs_out
  fi
  flush
 }
@@ -94,7 +97,7 @@ trap 'exit 89' HUP INT TERM
 date 2>/dev/null
 prog "2 STARTING"
 if [ -f "$PAY/aapsplash" ]; then
- cp "$PAY/aapsplash" /tmp/aapsplash && chmod 755 /tmp/aapsplash && { LD_LIBRARY_PATH=/usr/lib:/lib:/lib/dll:/proc/boot:$LD_LIBRARY_PATH /tmp/aapsplash </dev/null >/dev/null 2>&1 & echo "SPLASH_STARTED"; }
+ cp "$PAY/aapsplash" /tmp/aapsplash && chmod 755 /tmp/aapsplash && { LD_LIBRARY_PATH=/usr/lib:/lib:/lib/dll:/proc/boot:$LD_LIBRARY_PATH /tmp/aapsplash 300 "$USB" </dev/null >/dev/null 2>&1 & echo "SPLASH_STARTED"; }
 fi
 
 # Verify the helper before using it for log and payload comparisons.
@@ -113,25 +116,55 @@ boot_info() {
  echo "last_libcicaa_started_this_boot=${RUNTIME_VER:-unknown}"
 }
 boot_info
-prog "5 SAVING LOGS"
 # Preserve previous USB collections. A failed or short copy stays on the CIC.
-LOGSET=
-for F in "$DIR"/logs/*; do
- [ -f "$F" ] || continue
- if [ -z "$LOGSET" ]; then
-  mkd "$USB/AALOGS" || { echo LOG_DIR_FAILED; break; }
-  I=1
-  while [ "$I" -le 99 ]; do
-   if mkdir "$USB/AALOGS/$I" 2>/dev/null; then LOGSET="$USB/AALOGS/$I"; break; fi
-   I=$((I+1))
-  done
-  [ -n "$LOGSET" ] || { echo LOG_DIR_FULL; break; }
-  echo "LOGS -> AALOGS/$I"
-  boot_info > "$LOGSET/VERSIONS.TXT" || echo LOG_VERSION_WRITE_FAILED
- fi
- B=${F##*/}
- cp "$F" "$LOGSET/$B" && "$V" verify "$LOGSET/$B" "$F" && rm -f "$F" && echo "LOG_COPIED $B" || echo "LOG_RETAINED $B"
-done
+save_logs() {
+ LOGSET=
+ for F in "$DIR"/logs/*; do
+  [ -f "$F" ] || continue
+  if [ -z "$LOGSET" ]; then
+   mkd "$USB/AALOGS" || { echo LOG_DIR_FAILED; break; }
+   I=1
+   while [ "$I" -le 99 ]; do
+    if mkdir "$USB/AALOGS/$I" 2>/dev/null; then LOGSET="$USB/AALOGS/$I"; break; fi
+    I=$((I+1))
+   done
+   [ -n "$LOGSET" ] || { echo LOG_DIR_FULL; break; }
+   echo "LOGS -> AALOGS/$I"
+   boot_info > "$LOGSET/VERSIONS.TXT" || echo LOG_VERSION_WRITE_FAILED
+  fi
+  B=${F##*/}
+  echo "$B" > "$LMARK"
+  cp "$F" "$LOGSET/$B" && "$V" verify "$LOGSET/$B" "$F" && rm -f "$F" && echo "LOG_COPIED $B" || echo "LOG_RETAINED $B"
+ done
+}
+# Logs go to the stick last, once the install is done (or has failed): some sticks hang on the copy, and the
+# installer hung with them at its first step (issue 235). The copy runs beside us and tells its file in $LMARK; one
+# that takes longer than 90 s is left behind and nothing more is written to the stick, not even AAINSTALL.TXT.
+LMARK=/tmp/aap_logs
+LOGS_DONE=0
+STUCK=0
+logs_out() {
+ [ "$LOGS_DONE" = 0 ] || return 0
+ LOGS_DONE=1
+ echo start > "$LMARK"
+ ( trap - EXIT HUP INT TERM; save_logs; echo "done" > "$LMARK" ) &
+ LP=$!
+ LWAS=; LT=0
+ while kill -0 $LP 2>/dev/null; do
+  LNOW=
+  read LNOW < "$LMARK"
+  [ "$LNOW" = "done" ] && break
+  if [ "$LNOW" = "$LWAS" ]; then LT=$((LT+1)); else LT=0; LWAS=$LNOW; fi
+  if [ "$LT" -ge 90 ]; then
+   STUCK=1
+   kill -9 $LP 2>/dev/null
+   exec > /dev/null 2>&1
+   return 0
+  fi
+  sleep 1
+ done
+ rm -f "$LMARK"
+}
 CHANGED=0
 if [ -f "$RESTART" ]; then
  echo REBOOT_PENDING_RETRY
@@ -154,24 +187,50 @@ save_old() {
 }
 # QNX df: available blocks precede Capacity. Unknown output leaves the
 # verified temporary copy as the final check. Never credit the old file.
-flash_room() {
+free_kb() {
  FREEKB=; LAST=
- for TOKEN in $(df -k "$TARGET" 2>/dev/null); do
+ for TOKEN in $(df -k "$1" 2>/dev/null); do
   case "$TOKEN" in *%) FREEKB=$LAST;; esac
   LAST=$TOKEN
  done
- BYTES=$(set -- $(ls -ln "$1" 2>/dev/null); echo "$5")
+ case "$FREEKB" in ""|*[!0-9]*) FREEKB=; return 1;; esac
+}
+bytes() { BYTES=$(set -- $(ls -ln "$1" 2>/dev/null); echo "$5"); }
+flash_room() {
+ free_kb "$TARGET"
+ bytes "$1"
  case "$FREEKB" in ''|*[!0-9]*) return 0;; esac
  case "$BYTES" in ''|*[!0-9]*) return 0;; esac
  NEEDKB=$(((BYTES + 1023) / 1024))
  echo "FLASH_SPACE $1 need=$NEEDKB free=$FREEKB KB"
  [ "$FREEKB" -ge "$NEEDKB" ] || { echo "PLUGIN_NO_SPACE $1"; return 1; }
 }
+# Room on the hard disk for the files that change (the old ones stay as backup until the end). A lower bound: it
+# never stops an install that would have fitted. Unknown df output: no check.
+hdd_room() {
+ free_kb "$DIR" || return 0
+ NEEDKB=0
+ for X in texts.bin libcicaa.so libaahmi.so cicaalive dspload aadsp; do
+  [ -f "$PAY/$X" ] || continue
+  "$V" verify "$DIR/$X" "$PAY/$X" >/dev/null 2>&1 && continue
+  bytes "$PAY/$X"
+  case "$BYTES" in ''|*[!0-9]*) ;; *) NEEDKB=$((NEEDKB + (BYTES + 1023) / 1024));; esac
+ done
+ if [ ! -f "$DIR/dvd_dm642_aa.bin" ]; then
+  bytes /mnt/EFS_RO/DSP/DM642/dvd_dm642.bin
+  case "$BYTES" in ''|*[!0-9]*) ;; *) NEEDKB=$((NEEDKB + (BYTES + 1023) / 1024));; esac
+ fi
+ echo "HDD_SPACE need=$NEEDKB free=$FREEKB KB"
+ [ "$FREEKB" -ge "$NEEDKB" ]
+}
 # apply_one SRC DEST MODE BACKUP_DIR. Settings pass an empty backup dir.
 apply_one() {
  if "$V" verify "$2" "$1"; then echo "SAME $2"; return 0; fi
  case "$2" in "$TARGET"/AAPlugin.*) flash_room "$1" || return 1;; esac
+ [ -n "$4" ] && echo "BACKUP $2"
  if [ -n "$4" ]; then save_old "$2" "$4" "${2##*/}" || { echo "BACKUP_FAILED $2"; return 1; }; fi
+ # Without INSTALLED after it: stopped while writing this file (issue 219).
+ echo "WRITE $2"
  if ! cp "$1" "$2.new" || ! chmod "$3" "$2.new" || ! "$V" verify "$2.new" "$1" ||
     ! mv -f "$2.new" "$2" || ! "$V" verify "$2" "$1"; then
   rm -f "$2.new"; echo "WRITE_FAILED $2"; df -k "${2%/*}"; return 1
@@ -242,6 +301,18 @@ fi
 for REQUIRED in libcicaa.so libaahmi.so cicaalive aadsp AAPlugin.so AAPlugin.xml AAPlugin.manifest cpldsp/dspload; do
  [ -s "$PAY/$REQUIRED" ] || { echo "PAYLOAD_MISSING $REQUIRED"; exit 81; }
 done
+if ! hdd_room; then
+ # Our own logs may be what fills it.
+ prog "15 DISK FULL - SAVING LOGS"
+ logs_out
+ flush
+ if [ "$STUCK" = 1 ] || ! hdd_room; then
+  ERRTXT="CIC DISK FULL"
+  echo "HDD_FULL /mnt/hbdebug has no room for Android Auto. What is on it:"
+  df -k "$DIR"; ls -l "${DIR%/*}"; du -ks "${DIR%/*}"/* 2>/dev/null
+  exit 82
+ fi
+fi
 mkd "$PREV" && chmod 700 "$PREV" && backups 0 && : > "$PREV/pending" || { echo BACKUP_DIR_FAILED; exit 88; }
 TX=1
 flush
@@ -303,11 +374,25 @@ dump() {   # dump SRC NAME PCT LABEL: copy to the stick once, keep an existing c
 # contract (cpr.inc). The only DSP decoder (src/c64avc).
 CPLD="$PAY/cpldsp"; CV=/tmp/aap_cpldspload; DSPP=
 if [ -f "$CPLD/dspload" ] && cp "$CPLD/dspload" "$CV" && chmod 755 "$CV" && "$V" verify "$CV" "$CPLD/dspload"; then
+ # Everything below restarts the DSP, also under a running or starting Android Auto, which then hangs (PR 215). So not
+ # at all when this decoder, patcher and HD list were installed to the end before and nothing else changes now.
+ # A missing plugin on the flash may mean new CIC software with another DSP image: then the full way.
+ DSPSAME=
+ if [ "$CHANGED" = 0 ] && [ -s "$DIR/dvd_dm642_aa.bin" ] && [ -f "$TARGET/AAPlugin.so" ] &&
+    "$V" verify "$DIR/dsp_patcher.ok" "$CPLD/dspload" && "$V" verify "$DIR/dsp_hd.ok" "$CPLD/hd.on"; then
+  D=; [ -f "$DIR/dsp_size.ok" ] && read D < "$DIR/dsp_size.ok"
+  SB="$CPLD/h264blob_$D.bin"; [ "$D" = 2356132 ] && SB="$CPLD/h264blob.bin"
+  if [ -n "$D" ] && [ -f "$SB" ] && "$V" verify "$DIR/h264blob.bin" "$SB"; then DSPSAME=1; DSPSIZE=$D; fi
+ fi
+ if [ -n "$DSPSAME" ]; then
+  echo "DSP_SAME $DSPSIZE (left running)"; DSPP=cpr; HDREADY=0; [ -f "$DIR/hd.on" ] && HDREADY=1
+ else
+ rm -f "$DIR/dsp_patcher.ok" "$DIR/dsp_hd.ok" "$DIR/dsp_size.ok"
  # The stock path may be linked (RAM) to the image in use (ours or an older one): their dspload
  # only knows the stock image and its own blob record, so unlink first (car run 10: it saw our
  # aargb image, "unknown DSP image size 2896756", and picked the C13 blob).
  "$V" off || { echo DSP_RESET_FAILED; exit 83; }
- HDREADY=0
+ HDREADY=0; SB=
  if "$CV" image 2363004; then
   SB="$CPLD/h264blob_2363004.bin"; DSPMODEL=C1A; DSPSIZE=2363004
  elif "$CV" image 2356132-20100420; then   # dspload's name for the C13 image
@@ -318,39 +403,45 @@ if [ -f "$CPLD/dspload" ] && cp "$CPLD/dspload" "$CV" && chmod 755 "$CV" && "$V"
   SB="$CPLD/h264blob_2362232.bin"; DSPMODEL=2362232; DSPSIZE=2362232
  elif "$CV" image 2026684; then            # CIC 0947B (2009)
   SB="$CPLD/h264blob_2026684.bin"; DSPMODEL=2026684; DSPSIZE=2026684
- else
-  echo DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE
-  prog "46 COPYING DSP IMAGE TO USB"
-  dump /mnt/EFS_RO/DSP/DM642/dvd_dm642.bin dvd_dm642.bin 46 "COPYING DSP IMAGE"
-  prog "ERR UNKNOWN DSP IMAGE"; flush; exit 83
  fi
- echo "CPR_BLOB_FILE $SB"
- if [ -f "$SB" ] && "$CV" blob "$SB"; then
-  inst "$SB" "$DIR/h264blob.bin" 644 || exit 83
-  "$CV" patch /tmp/aap_dsp.bin; RC=$?
-  # their image keeps the BMW size limits (720 px, 46 MBs): AA is 800 wide -> our word patches
-  [ "$RC" = 0 ] && { "$V" words /tmp/aap_dsp.bin || RC=7; }
-  # Only enable HD for an image explicitly listed by this package.
-  if [ "$RC" = 0 ] && [ -f "$CPLD/hd.on" ]; then
-   HDIMAGES=
-   read HDIMAGES < "$CPLD/hd.on"
-   case " $HDIMAGES " in
-    *" $DSPSIZE "*)
-     "$V" hdwords /tmp/aap_dsp.bin "$DSPMODEL"; HDRC=$?
-     case "$HDRC" in
-      0) HDREADY=1 ;;
-      1) echo "HD_WORDS_FAILED: SD only" ;;
-      *) RC=8 ;;
-     esac ;;
-   esac
-  fi
-  if [ "$RC" = 0 ]; then DSPP=cpr; echo "CPR_DSP_PATCHED"
-  # The user wants the CarPlay port's decoder: no silent fallback to libavc (it hid rc 7 for
-  # two days). Stop with an error on the splash; nothing of the DSP side changes.
-  else echo "CPR_DSP_PATCH_FAILED rc=$RC: STOPPED (no fallback to libavc)"; prog "ERR CPR DSP PATCH FAILED RC $RC"; flush; exit 87; fi
- else echo "CPR_BLOB_BAD: STOPPED (no fallback to libavc)"; prog "ERR CPR BLOB REFUSED"; flush; exit 87; fi
+ # Not one of them: SB stays empty, the image is copied to the stick below.
+ if [ -n "$SB" ]; then
+  echo "CPR_BLOB_FILE $SB"
+  if [ -f "$SB" ] && "$CV" blob "$SB"; then
+   inst "$SB" "$DIR/h264blob.bin" 644 || exit 83
+   "$CV" patch /tmp/aap_dsp.bin; RC=$?
+   # their image keeps the BMW size limits (720 px, 46 MBs): AA is 800 wide -> our word patches
+   [ "$RC" = 0 ] && { "$V" words /tmp/aap_dsp.bin || RC=7; }
+   # Only enable HD for an image explicitly listed by this package.
+   if [ "$RC" = 0 ] && [ -f "$CPLD/hd.on" ]; then
+    HDIMAGES=
+    read HDIMAGES < "$CPLD/hd.on"
+    case " $HDIMAGES " in
+     *" $DSPSIZE "*)
+      "$V" hdwords /tmp/aap_dsp.bin "$DSPMODEL"; HDRC=$?
+      case "$HDRC" in
+       0) HDREADY=1 ;;
+       1) echo "HD_WORDS_FAILED: SD only" ;;
+       *) RC=8 ;;
+      esac ;;
+    esac
+   fi
+   if [ "$RC" = 0 ]; then DSPP=cpr; echo "CPR_DSP_PATCHED"
+   # The user wants the CarPlay port's decoder: no silent fallback to libavc (it hid rc 7 for
+   # two days). Stop with an error on the splash; nothing of the DSP side changes.
+   else echo "CPR_DSP_PATCH_FAILED rc=$RC: STOPPED (no fallback to libavc)"; prog "ERR CPR DSP PATCH FAILED RC $RC"; flush; exit 87; fi
+  else echo "CPR_BLOB_BAD: STOPPED (no fallback to libavc)"; prog "ERR CPR BLOB REFUSED"; flush; exit 87; fi
+ fi
+ fi
 else echo "CPR_DSP_MISSING: no cpldsp/ on the stick: STOPPED"; prog "ERR NO DSP DECODER ON THE STICK"; flush; exit 87; fi
-inst /tmp/aap_dsp.bin "$DIR/dvd_dm642_aa.bin" 644 || { flush; exit 83; }
+if [ -z "$DSPP" ]; then
+ echo DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE
+ prog "46 COPYING DSP IMAGE TO USB"
+ dump /mnt/EFS_RO/DSP/DM642/dvd_dm642.bin dvd_dm642.bin 46 "COPYING DSP IMAGE"
+ prog "ERR UNKNOWN DSP IMAGE"
+ flush; exit 83
+fi
+[ -n "$DSPSAME" ] || inst /tmp/aap_dsp.bin "$DIR/dvd_dm642_aa.bin" 644 || { flush; exit 83; }
 rm -f /tmp/aap_dsp.bin
 if [ "$HDREADY" = 1 ]; then
  if [ ! -f "$DIR/hd.on" ]; then
@@ -531,6 +622,11 @@ fi
 flush
 rm -f "$PREV/pending" || exit 88
 TX=0
+# The DSP part is installed to the end (DSP_SAME above).
+if [ -z "$DSPSAME" ]; then
+ echo "$DSPSIZE" > "$DIR/dsp_size.ok" && cp "$CPLD/hd.on" "$DIR/dsp_hd.ok" && cp "$CPLD/dspload" "$DIR/dsp_patcher.ok" ||
+  rm -f "$DIR/dsp_patcher.ok" "$DIR/dsp_hd.ok" "$DIR/dsp_size.ok"
+fi
 flush
 backups 0 || echo WARNING_BACKUP_CLEANUP
 rmdir "$PREV" 2>/dev/null
@@ -629,6 +725,13 @@ prog "95 CHECKING SETTINGS"
 settings_check > "$USB/AASETTINGS.TXT" 2>&1 || echo "WARNING SETTINGS_CHECK_FAILED"
 cat "$USB/AASETTINGS.TXT"
 ls -l "$TARGET" "$DIR"
+# In case the log copy hangs, this is the last line of AAINSTALL.TXT.
+echo "FILES_OK, saving the logs"
+flush
+prog "97 SAVING LOGS"
+# One block: the shell has read all of it before a hanging stick could stop it from reading this script.
+{
+logs_out
 flush
 if [ "$CHANGED" = 1 ]; then
  echo "INSTALLED_REBOOTING"
@@ -642,3 +745,4 @@ else
 fi
 flush
 exit 0
+}

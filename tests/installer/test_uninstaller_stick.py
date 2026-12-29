@@ -33,4 +33,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "UNINSTALLED_REBOOTING" in log and "FAILED" not in log, log
     assert not flash.exists() and flash.parent.exists() and not (base/"mnt/hbdebug/aap").exists()
     assert (base/"fs/usb0/AALOGS/plugin.log").read_text() == "log"
+# Interrupted while the flash is writable: read-only again before it ends.
+cut = mock.replace("mount() { :; }", 'mount() { echo "$1" >> mounts; }')
+cut = cut.replace("type() { return 1; }", "rm() { kill -TERM $$; }")
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    for folder in ("fs/usb0/AAPUNINST", "tmp", "mnt/hbdebug", "mnt/EFS_RO/Hmi/data/ro/Plugins/AAP"):
+        (base/folder).mkdir(parents=True)
+    r = subprocess.run([bash], input=(cut+src).encode(), cwd=base, capture_output=True, timeout=60)
+    assert r.returncode == 89, (r.returncode, r.stderr)
+    assert (base/"mounts").read_text().split() == ["-uw", "-ur"]
+print("PASS uninstaller interrupted: flash read-only again")
 print("PASS uninstaller: no rmdir, late HDD, logs, reboot")

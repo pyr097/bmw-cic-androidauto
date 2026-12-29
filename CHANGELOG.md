@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.4-rc8-wifi3 (combined build)
+
+Checked on a PC only. Not tried in a car.
+
+- **1.1.4-rc8 merged** (was rc2): see the list under 1.1.4 below. Day/Night is now `Auto (car)` unless chosen
+  otherwise.
+- The code for "a phone waits on Wi-Fi" moved from -5 to -6: rc8 uses -5 for "USB ports without power".
+- Open toolchain: declarations for the QNX functions that rc8 added.
+
+## 1.1.4-rc2-wifi2 (combined build)
+
+- **Settings page** with a language choice (EN, ES, IT, DE, FR; Auto falls back to English).
+- AA Audio: 16-tap windowed sinc resampler (from mjoliver's fork), always on; optional volume boost.
+- Optional 30 fps. Track title on the plugin page. Hold MENU for the BMW menu, hold voice to return to AA.
+
 ## 1.1.4-rc2-wifi1 (combined build)
 
 Checked on a PC only: the test suite, and the SH4 `libcicaa.so` in the emulator, by cable and over Wi-Fi. Not tried in
@@ -40,10 +55,12 @@ a car.
 
 ### New features
 
-- **HmiMain B1107-501-1123O (Build 38) profile.**
+- **HmiMain B1107-501-1123O (Build 38) and B1107-501-1123G (Build 21, by 9gga, issue 206) profiles.**
 - **`dra300_packs.txt` on the stick** is installed like the other settings (AA Audio latency).
 - **Day/Night page** in the plugin's menu: `Auto (car)`, `Auto (phone)`, `Day` or `Night` for Android
-  Auto's theme. `Auto (car)` follows the sun at the car's position. Default: `Auto (phone)`, as before.
+  Auto's theme. `Auto (car)` follows the sun at the car's position. This is now the default; the choice is sent
+  again with the first picture (issues 197, 205).
+- **Russian** plugin page when the CIC is set to Russian (PR 193 by orca-labs-sudo).
 - **Autoconnect waits for the ignition** where the CIC reports it.
 - The car's position is no longer written to the logs.
 - **`INSTALL:` line** at the end of `AAINSTALL.TXT`: `OK`, or the step that stopped it.
@@ -57,6 +74,41 @@ a car.
 
 ### Fixes
 
+- **CIC restarts some time after Android Auto was used**: the video DSP could write into memory already given back
+  to the CIC when the video program ended (found in PR 215). Its page now stays reserved.
+- **Music gone for about a second after each navigation prompt** (AA Audio): its connection stays when the CIC still
+  lists it as playing (issues 31, 194; idea of PR 216).
+- **Android Auto closed at the first pictures with some phones** (Galaxy S25): a picture larger than the video DSP takes
+  (256 KB) ended the session. It is now dropped and a new one is asked for; after three of them the next connection uses
+  800x480 (issues 243, 242).
+- **Connection closed right after it started**: `Disconnect` pressed with no phone connected was kept and sent to the next
+  session (issue 223).
+- **Android Auto stayed hidden after a phone call** on cars with the CIC's own Bluetooth calls: once the telephone page
+  is left, AA comes back by itself instead of waiting for Connect (issue 239).
+- **Android Auto hung when the stick was plugged in with nothing to install**: the installer no longer restarts the
+  video DSP then. The first run after this update still does, once (found in PR 215).
+- **Phone listed but silent after a USB error**: a phone that no longer answers, not even after its USB reset, now gets
+  `io-usb` restarted, once per CIC start (issue 240).
+- **Wi-Fi dongle of the wireless projects in the USB port** is no longer taken for a phone (45 s lost, issue 240).
+- **USB port without power**: the plugin page says `USB off: restart the CIC` instead of `Check the phone cable`
+  (issue 234).
+- **Microphone**: while the phone keeps it open, a refused connection is asked for again for about two minutes; the CIC
+  refuses it until its speech service has started (issues 188, 222). Cars whose CIC always refuses it stay without.
+- **Installer that hung at `SAVING LOGS`**: the logs are copied last, and a copy that hangs no longer stops the
+  installation (issue 235).
+- **Installer with the CIC's disk full**: checked before anything is written, with `CIC DISK FULL` on the screen and
+  the content of `/mnt/hbdebug` in `AAINSTALL.TXT` (issues 221, 238).
+- `AAINSTALL.TXT` names each file before it is written, to see where an installer stops (issue 219).
+- **Empty AA page with the menu hidden** after the video program ended while AA was hidden: opening AA starts a new
+  display (PR 199).
+- **Voice output left open** when the session was cut while a prompt was playing (PR 203).
+- **Clock changes on the CIC** (GPS, radio, set by hand) no longer cut or stretch the USB and DSP waits (PR 203).
+- **Unknown DSP image**: the installer copies it to `AADUMP/dvd_dm642.bin` on the stick, as it always should have
+  (PR 204). Please attach that file to your report.
+- **A CIC with an unknown HmiMain** says `Different HmiMain: not compatible` instead of `Cannot communicate with the
+  CIC.` The README explains how to send its copy.
+- **Installer screen** also with the stick mounted outside `/fs/usb0`; the DSP image is read and written in as many
+  pieces as the CIC needs; an interrupted uninstaller leaves the flash read-only again (PR 204).
 - **No picture, then 800x480, when the decoder was not loaded into the DSP**: starting `dspload` is tried again and
   its error goes to `plugin.log`; the display waits for it, and 720p is allowed again once it is loaded. The search
   for `io-usb` no longer runs at the same moment.

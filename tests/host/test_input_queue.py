@@ -19,7 +19,7 @@ code = r"""
 #define CICAA_HOST_TEST
 static unsigned long long mono_us(void) { return 0; }
 """ + cut(core, "static pthread_mutex_t g_inmu", "static volatile int g_proj ") \
-    + cut(core, "int cicaa_input(", "int cicaa_projection(void)") + r"""
+    + cut(core, "void aa_input_flush(void)", "int cicaa_projection(void)") + r"""
 static volatile int g_busy;
 static char g_result[192], g_status[128];
 static void *worker(void *u) { return u; }

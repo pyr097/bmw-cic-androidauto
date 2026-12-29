@@ -5,6 +5,7 @@ import subprocess
 import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools' / 'build'))
+import time
 from build import compact_descriptor
 
 root = Path(__file__).resolve().parents[2]
@@ -17,9 +18,16 @@ for path in ("mnt", "fs", "tmp", "dev"):
     src = src.replace("/"+path+"/", "./"+path+"/")
 src = src.replace("/bin/sync", "sync").replace("./dev/null", "/dev/null")
 mock = r"""
-sleep() { :; }
+sleep() { command sleep 0.02; }
 sync() { :; }
-df() { if [ "$FAIL" = space ]; then echo "flash 512 512 0 100% /mnt/EFS_RO"; else echo "unknown"; fi; }
+df() {
+ case "$FAIL:$2" in
+ space:*EFS_RO*) echo "flash 512 512 0 100% /mnt/EFS_RO";;
+ full:*hbdebug*) echo "/dev/hd0t77.5 168632 168632 0 100% /mnt/hbdebug/";;
+ ownlogs:*hbdebug*) if [ -f mnt/hbdebug/aap/logs/plugin.log ]; then echo "/dev/hd0t77.5 9 9 0 100% /x"; else echo "/dev/hd0t77.5 9 1 8 1% /x"; fi;;
+ *) echo unknown;;
+ esac
+}
 mount() {
  echo "$*" >> mounts
  case "$1" in
@@ -30,6 +38,7 @@ mount() {
  esac
 }
 cp() {
+ case "$FAIL:$2" in hang:*/AALOGS/*) while [ ! -f release ]; do command sleep 0.1; done; return 1;; esac
  case "$FAIL:$2" in
  manifest:*/EFS_RO/*/AAPlugin.so.new|flash:*/EFS_RO/*/AAPlugin.xml.new|alt:*/hbuser/*/AAPlugin.xml.new|log:*/AALOGS/*/plugin.log|hdd:*/cicaalive.new) return 1;;
  esac
@@ -39,8 +48,9 @@ cp() {
 helper = """#!/bin/sh
 case "$1" in
  verify) cmp -s "$2" "$3";;
- image) [ "$FAIL" != image ] && [ "$2" = 2363004 ];;
+ image) [ "$FAIL" != unknown ] && [ "$2" = 2363004 ];;
  patch) [ "$FAIL" != dsp ] && echo image > "$2";;
+ off) echo off >> dspoffs;;
  sysreboot) [ "$FAIL" != restart ] || exit 1
  rm -f dev/shmem/aap.reboot_pending dev/shmem/aap.runtime dev/shmem/aap.loaded
  echo reboot >> reboots;;
@@ -71,6 +81,8 @@ with tempfile.TemporaryDirectory() as tmp:
             (folder/name).write_text("old")
     (flash/"AAPlugin.so").write_text("old")
     (hdd/"libcicaa.so").write_text("old")
+    (base/"mnt/EFS_RO/DSP/DM642").mkdir(parents=True, exist_ok=True)
+    (base/"mnt/EFS_RO/DSP/DM642/dvd_dm642.bin").write_text("stock")
     def run(fail, rc):
         r = subprocess.run([bash], input=(mock+"export FAIL="+fail+"\n"+src).encode(),
                            cwd=base, capture_output=True, timeout=90)
@@ -79,9 +91,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert r.returncode==rc,(fail,r.returncode,r.stderr,log[-1500:])
         print(fail or "install",rc,flush=True)
         return log
-    for fail, rc in (("space",86),("hdd",82),("dsp",87),("rw",85),("flash",86),("alt",86),("ro",86)):
+    for fail, rc in (("space",86),("hdd",82),("unknown",83),("dsp",87),("rw",85),("flash",86),("alt",86),("ro",86)):
         log = run(fail,rc)
         if fail == "space": assert "PLUGIN_NO_SPACE" in log
+        if fail == "unknown":
+            assert "DSP_PATCH_FAILED_UNKNOWN_DSP_IMAGE" in log and "DUMP_COPIED" in log, log
+            assert (usb/"AADUMP/dvd_dm642.bin").read_text() == "stock"
         assert not (hdd/"libaahmi.so").exists()
         assert "ROLLBACK_OK" in log or fail=="ro",log
         assert (hdd/"libcicaa.so").read_text()=="old"
@@ -93,9 +108,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not (base/"reboots").exists()
     # Unknown DSP image: the car's own image goes to the stick.
     stock = base/"mnt/EFS_RO/DSP/DM642/dvd_dm642.bin"
-    stock.parent.mkdir(parents=True)
+    stock.parent.mkdir(parents=True, exist_ok=True)
     stock.write_text("stock image")
-    log = run("image",83)
+    (usb/"AADUMP/dvd_dm642.bin").unlink(missing_ok=True)   # an image already on the stick is kept
+    log = run("unknown",83)
     assert "UNKNOWN_DSP_IMAGE" in log and "ROLLBACK_OK" in log
     assert (usb/"AADUMP/dvd_dm642.bin").read_text()=="stock image"
     assert (usb/"AALOGS/1/plugin.log").read_text()=="first"
@@ -116,11 +132,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (flash/"AAPlugin.so").read_text()=="new"
     assert (base/"mounts").read_text().splitlines()[-1].startswith("-ur ")
     mounts=(base/"mounts").read_bytes()
-    assert "UP_TO_DATE_NO_REBOOT" in run("",0)
+    # Nothing changed: the DSP is left running. A new patcher or HD list, or no plugin on the flash: the full way.
+    offs = lambda: (base/"dspoffs").read_text().count("off")
+    n = offs(); log = run("",0)
+    assert "UP_TO_DATE_NO_REBOOT" in log and "DSP_SAME 2363004" in log and offs()==n, log
+    assert (base/"mounts").read_bytes()==mounts
+    assert (hdd/"dvd_dm642_aa.bin").exists() and (hdd/"hd.on").exists()
+    (pay/"cpldsp/dspload").write_bytes(helper.encode()+b"# newer\n")
+    log = run("",0); assert "DSP_SAME" not in log and offs()==n+1, log
+    log = run("",0); assert "DSP_SAME" in log and offs()==n+1, log
+    (pay/"cpldsp/dspload").write_bytes(helper.encode()+b"# newest\n")
+    assert "DSP_SAME" not in run("dsp",87)
+    log = run("",0); assert "DSP_SAME" not in log and offs()==n+3, log
     assert (base/"mounts").read_bytes()==mounts
     assert (base/"reboots").read_text().splitlines()==["reboot"]
     assert (usb/"AALOGS/1/plugin.log").read_text()=="first"
-    assert (usb/"AALOGS/3/plugin.log").read_text()=="second"
+    assert any(p.read_text()=="second" for p in (usb/"AALOGS").glob("*/plugin.log"))
     assert not prev.exists()
     (usb/"connector.txt").write_bytes(b"0")
     assert "PLUGIN_INSTALLED" in run("manifest",0)
@@ -154,4 +181,23 @@ with tempfile.TemporaryDirectory() as tmp:
     (usb/"aawifi.off").unlink()
     assert "SWITCH_ON aawifi.on" in run("",0) and (hdd/"aawifi.on").exists()
     assert "aawifi_switch=on" in (usb/"AASETTINGS.TXT").read_text()
-print("PASS rollback, recovery, connector, logs, failed reboot retry, repeat install")
+    # The CIC's disk is full: said before anything is written, the logs still reach the stick.
+    (hdd/"logs/cicaa.log").write_text("full")
+    (pay/"libcicaa.so").write_text("newer")
+    log = run("full",82)
+    assert "HDD_SPACE need=1 free=0 KB" in log and "HDD_FULL" in log and "WRITE_FAILED" not in log and "LOG_COPIED cicaa.log" in log, log
+    assert "CIC DISK FULL" in (base/"tmp/aap_progress").read_text() and not prev.exists()
+    assert (hdd/"libcicaa.so").read_text()=="updated"
+    # Full only because of our own logs: moved to the stick first, then installed.
+    (hdd/"logs/plugin.log").write_text("big")
+    log = run("ownlogs",0)
+    assert log.index("LOG_COPIED plugin.log") < log.index("INSTALLED ./mnt/hbdebug/aap/libcicaa.so") and "HDD_FULL" not in log, log
+    # The stick hangs on the log copy: installed and restarted all the same, the log stays on the CIC.
+    (hdd/"logs/cicaa.log").write_text("hangs")
+    (pay/"libcicaa.so").write_text("newest")
+    log = run("hang",0)
+    assert log.index("FILES_OK") < log.index("LOGS -> AALOGS/") and "LOG_COPIED" not in log, log
+    assert (hdd/"libcicaa.so").read_text()=="newest" and (hdd/"logs/cicaa.log").read_text()=="hangs"
+    assert (base/"reboots").read_text().splitlines()==["reboot"]*5
+    (base/"release").touch(); time.sleep(1)
+print("PASS rollback, recovery, connector, logs, failed reboot retry, repeat install, full disk, hanging log copy")

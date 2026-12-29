@@ -253,6 +253,7 @@ static void flip_note(flip_stats_t *s, uint32_t now, uint32_t ready, unsigned wa
 static void *flip_main(void *u)
 {
     volatile uint32_t *stv = 0;
+    size_t st_len = 0;
     uint32_t st_off = 0, session = 0, last_seq = 0, last_w = 0;
     uint32_t last_flip = flip_clock(), last_st = last_flip - 1000000u;
     int have = 0, retry = 0;
@@ -282,12 +283,13 @@ static void *flip_main(void *u)
             }
             if ((o != st_off || !stv) && g_bar2.valid && (uint64_t)o + 256u <= g_bar2.size) {
 #ifdef __QNXNTO__
-                void *p = mmap_device_memory(NULL, 4096, PROT_READ | PROT_NOCACHE, 0, g_bar2.cpu + (o & ~4095u));
+                size_t len = (o & 4095u) + 256u > 4096u ? 8192 : 4096;   /* the block may cross a page */
+                void *p = mmap_device_memory(NULL, len, PROT_READ | PROT_NOCACHE, 0, g_bar2.cpu + (o & ~4095u));
                 if (p != MAP_FAILED) {
                     if (stv)
-                        munmap_device_memory((void *)((uintptr_t)stv & ~(uintptr_t)4095u), 4096);
+                        munmap_device_memory((void *)((uintptr_t)stv & ~(uintptr_t)4095u), st_len);
                     stv = (volatile uint32_t *)((char *)p + (o & 4095u));
-                    st_off = o;
+                    st_off = o; st_len = len;
                     LOGI(TAG, "DSP status block at VRAM 0x%08x", (unsigned)o);
                 }
 #endif

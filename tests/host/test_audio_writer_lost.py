@@ -33,7 +33,7 @@ static int waitpid(int pid, int*, int) {
     return result ? pid : 0;
 }
 """ + cut(src, "#define DRA_STALL_FLAG", "static unsigned short dsess_conn_id") \
-    + cut(src, "static void dsess_writer_check()", "/* HMI thread: retain ownership") + r"""
+    + cut(src, "static void dsess_writer_check()", "/* A navigation prompt (0x58)") + r"""
 int main() {
     /* alive: one look a second, nothing removed */
     g_dsess_pid = 50; g_dsess_conn = 0x80;

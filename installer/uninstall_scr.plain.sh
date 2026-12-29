@@ -36,7 +36,15 @@ V=/tmp/aap_dspload
 echo "AAPlugin uninstaller @VERSION@" > "$LOG" || exit 80
 exec >> "$LOG" 2>&1
 flush() { /bin/sync 2>/dev/null; sync 2>/dev/null; }
-trap 'flush' EXIT
+RW=0
+flash_ro() {   # the flash never stays writable, also when the script is interrupted
+ [ "$RW" = 1 ] || return 0
+ flush
+ mount -ur /mnt/EFS_RO || mount -u -r /dev/fs0p3 /mnt/EFS_RO || echo REMOUNT_RO_FAILED
+ RW=0; flush
+}
+trap 'trap "" HUP INT TERM; flash_ro; flush' EXIT
+trap 'exit 89' HUP INT TERM
 date 2>/dev/null
 CHANGED=0
 
@@ -71,9 +79,10 @@ flush
 if [ -d "$TARGET" ]; then
  ls -l "$TARGET"
  mount -uw /mnt/EFS_RO || mount -u -w /dev/fs0p3 /mnt/EFS_RO || { echo REMOUNT_RW_FAIL; flush; exit 85; }
+ RW=1
  rm -f "$TARGET"/* "$TARGET"/.AAPlugin.* 2>/dev/null
  rmdir "$TARGET" && { echo "PLUGIN_REMOVED $TARGET"; CHANGED=1; } || echo "PLUGIN_REMOVE_FAILED $TARGET"
- flush; mount -ur /mnt/EFS_RO || mount -u -r /dev/fs0p3 /mnt/EFS_RO; flush
+ flash_ro
 else
  echo "PLUGIN_NOT_PRESENT"
 fi

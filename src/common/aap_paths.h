@@ -4,7 +4,7 @@
  * the plugin's buttons (aaaudio.on, autoconnect.on). */
 #ifndef AAP_PATHS_H
 #define AAP_PATHS_H
-#define AAP_VERSION   "1.1.4-rc2-wifi2"
+#define AAP_VERSION   "1.1.4-rc8-wifi3"
 #define AAP_DIR       "/mnt/hbdebug/aap"            /* HDD: binaries + certificate (installer) */
 #define AAP_HD_ON   AAP_DIR "/hd.on" /* installed after a verified C1A or C13 HD patch */
 #define AAP_SD_ONLY "/dev/shmem/aap.sd-only" /* retry SD on next connection until reboot */
@@ -61,7 +61,7 @@
 #define CICAA_IN_NIGHT    10  /* code = AAP_NIGHT_*: new choice on the Day/Night page */
 enum { AAP_NIGHT_CAR = 0, AAP_NIGHT_PHONE = 1, AAP_NIGHT_DAY = 2, AAP_NIGHT_NIGHT = 3 };   /* order of the page */
 /* first character of daynight.txt -> AAP_NIGHT_* */
-#define AAP_NIGHT_MODE(c) ((c) == 'c' ? AAP_NIGHT_CAR : (c) == 'd' ? AAP_NIGHT_DAY : (c) == 'n' ? AAP_NIGHT_NIGHT : AAP_NIGHT_PHONE)
+#define AAP_NIGHT_MODE(c) ((c) == 'p' ? AAP_NIGHT_PHONE : (c) == 'd' ? AAP_NIGHT_DAY : (c) == 'n' ? AAP_NIGHT_NIGHT : AAP_NIGHT_CAR)
 #define CICAA_IN_LOCATION 9   /* code = latitude, value = longitude, CIC units (2^32 = 360 deg) */
 #define AAP_GEOM_TXT  AAP_DIR "/geom.txt"           /* "sx sy sw sh dx dy dw dh": overrides the built-in geometry */
 #define AAP_VIDEO_TXT AAP_DIR "/video.txt"          /* "margin_w margin_h [dpi]" asked from the phone */
@@ -69,7 +69,7 @@ enum { AAP_NIGHT_CAR = 0, AAP_NIGHT_PHONE = 1, AAP_NIGHT_DAY = 2, AAP_NIGHT_NIGH
 #define AAP_HMI_PROFILE AAP_DIR "/hmi_profile.txt"  /* written by the plugin: HmiMain profile name or UNKNOWN */
 #define AAP_DRIVER_TXT AAP_DIR "/driver.txt"        /* "left" (default) or "right": driver seat */
 #define AAP_GPS_TXT   AAP_DIR "/gps.txt"            /* "off": do not send the CIC position to the phone */
-/* Written by the Day/Night page: "car", "day" or "night". No file: the phone decides. */
+/* Written by the Day/Night page: "car", "phone", "day" or "night". No file: "car" (issues 197, 205). */
 #define AAP_DAYNIGHT_TXT AAP_DIR "/daynight.txt"
 /* Written by the Settings page; the installer keeps them. No file = the default. */
 #define AAP_LANG_TXT       AAP_DIR "/lang.txt"          /* "en" "es" "it" "de" "fr"; no file: the CIC's */

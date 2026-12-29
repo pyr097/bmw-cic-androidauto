@@ -15,7 +15,24 @@ Not installed yet? Start with the [installation guide](install.md).
 | **AA Audio** | Where the music comes from (off by default), see below |
 | **Logging** | Off by default. Only needed to [report a problem](troubleshooting.md#reporting-a-problem) |
 | **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in |
-| **Day/Night** | Android Auto's theme: **Auto (car)** follows the sun at the car's position, **Auto (phone)** (default), **Day** or **Night** |
+| **Day/Night** | Android Auto's theme: **Auto (car)** follows the sun at the car's position (default), **Auto (phone)**, **Day** or **Night**. Auto (car) uses the car's clock |
+| **Settings** | See below |
+
+## The Settings page
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Language** | **Auto** (the CIC's, else English), English, Spanish, Italian, German, French | Auto |
+| **Day/Night** | Same choice as above | Auto (car) |
+| **Volume boost** | Off, +4.5 dB or +9 dB. AA Audio only; +9 dB can distort | Off |
+| **30 fps** | 30 pictures a second instead of 25 | Off |
+| **Wireless** | The TP-Link stick on or off | On |
+| **Now Playing** | Track title on the plugin page | On |
+| **Hold voice: back to AA** | Hold the voice button for a second on a BMW screen to return. BMW's own voice control may also start | On |
+| **Hold MENU: BMW menu** | Tap: AA home. Hold: BMW main menu | On |
+
+Some choices apply at the next **Connect**; the page then says so. AA Audio always uses the
+better resampler, which has no switch.
 
 ## Music: AA Audio or BT Audio
 
@@ -23,6 +40,10 @@ Not installed yet? Start with the [installation guide](install.md).
 |---|---|---|
 | on | with Android Auto, over the cable or Wi-Fi | you want everything through Android Auto, including cars without Bluetooth A2DP |
 | off (BT Audio, default) | over the car's Bluetooth | the phone is already paired for music and the car supports A2DP |
+
+Navigation voice and the Assistant use the CIC's navigation voice output. On Asian CICs
+(Japan, Korea, China) they are mixed into the music with AA Audio, and go over Bluetooth with
+BT Audio. In BT Audio, system sounds are not played.
 
 Changing it ends the running session: select **Connect** again. Phone calls always use the
 car's Bluetooth, so keep the phone paired.
@@ -33,7 +54,7 @@ car's Bluetooth, so keep the phone paired.
 |---|---|
 | iDrive: turn, push, 4 directions | Move and select |
 | **BACK** | Back |
-| **MENU** | Android Auto home |
+| **MENU** | Android Auto home; held: BMW main menu |
 | **NAV** | Maps |
 | **MEDIA** (CD) | Media |
 | **TEL** | Phone |
@@ -47,6 +68,7 @@ Some CIC versions do not allow every button to be taken over: those keep their n
 ## Leaving and coming back
 
 Press **OPTION** or **RADIO**, or use the exit icon in Android Auto. This only hides the picture:
-the session keeps running. **Connect** brings it back at once.
+the session keeps running. **Connect** brings it back at once. After a phone call Android Auto
+comes back by itself.
 
 In reverse gear or with PDC, Android Auto steps aside and comes back by itself.

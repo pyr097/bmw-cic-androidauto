@@ -25,6 +25,9 @@ static void LG(const char *f, ...) { (void)f; }
 #define aa_ehci_log(...) ((void)0)
 #include <pthread.h>
 #include <time.h>
+static int set_mono;   /* not every MinGW has it */
+#define pthread_condattr_setclock(a,c) (set_mono+=(c)==CLOCK_MONOTONIC,0)
+#include "cond_mono.h"
 struct usbd_urb;
 struct usbd_pipe;
 """ + source[source.index("typedef struct { pthread_mutex_t m;"):source.index("static int t_send(")] + r"""
@@ -46,6 +49,8 @@ static int post(void) {
 """ + source[source.index("static int post_in("):source.index("/* Is the phone")] + r"""
 int main(void) {
     unsigned char data[16384];
+    xw_init(); assert(set_mono==2 && g_win.clk==CLOCK_MONOTONIC && g_wout.clk==CLOCK_MONOTONIC);
+    g_win.clk=g_wout.clk=CLOCK_REALTIME;   /* what the host's condvars really use */
     assert(t_recv(0,data,16384,10)==0 && posts==1 && g_in_pending);
     completed=1;
     assert(t_recv(0,data,16384,5000)==16384 && posts==1 && !g_in_pending);
@@ -87,6 +92,6 @@ int main(void) {
 """
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'prefetch.exe'
-    subprocess.run(['gcc', '-Wall', '-pthread', '-Werror', '-x', 'c', '-', '-o', exe], input=code.encode(), check=True)
+    subprocess.run(['gcc', '-Wall', '-static', '-pthread', '-Werror', '-I', Path(__file__).resolve().parents[2] / 'src/common', '-x', 'c', '-', '-o', exe], input=code.encode(), check=True)
     subprocess.run([exe], check=True)
 print("PASS USB prefetch, iDrive wake, partial completion, timeout, post failure and retry, cached view")

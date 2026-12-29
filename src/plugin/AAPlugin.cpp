@@ -202,6 +202,7 @@ static fn_void g_aa_project = 0;
 static volatile int g_aa_polling = 0;
 /* HMI owns the join handle across reconnects. A finished poll still needs a join. */
 static int g_poll_tid, g_poll_joinable;
+static volatile int g_park_lost = 0;   /* auto_tick -> poll thread: cicaalive ended while AA was hidden */
 static volatile int g_poll_quit;
 static int poll_join() {
     if (!g_poll_joinable) return 1;
@@ -716,6 +717,7 @@ static CamBuild kCamBuilds[] = {
     {"B1009-500-1023B (Build 103)", 0x08ffb2b0UL, 0x08f19574UL, 0x08a06308UL, 0x4f222fe6UL, 0x88015041UL, 0x08a084bcUL, 0x08a05440UL, 1},
     {"B1107-501-1123I (Build 23)", 0x092e0850UL, 0x091e0a78UL, 0x08aecebcUL, 0x4f222fe6UL, 0x88015041UL, 0x08aef070UL, 0x08aebff4UL, 0},
     {"B1107-501-1123O (Build 38)", 0x092e14ecUL, 0x091e170cUL, 0x08aed568UL, 0x4f222fe6UL, 0x88015041UL, 0x08aef71cUL, 0x08aec6a0UL, 0},
+    {"B1107-501-1123G (Build 21)", 0x092e08d8UL, 0x091e0af8UL, 0x08aece8cUL, 0x4f222fe6UL, 0x88015041UL, 0x08aef040UL, 0x08aebfc4UL, 0},
     /* CarPlay port 2026.12.15; our E90 C13 / F10 1123Q profile names carry the rows of the same builds */
     {"B1009-500-1019C (E90 C13)", 0x08ffc438UL, 0x08f1a65cUL, 0x08a0724cUL, 0x4f222fe6UL, 0x88015041UL, 0x08a09400UL, 0x08a06384UL, 1},
     {"B1107-501-1123B (F10 1107)", 0x092defa8UL, 0x091df1d4UL, 0x08aec610UL, 0x4f222fe6UL, 0x88015041UL, 0x08aee7c4UL, 0x08aeb748UL, 0},
@@ -835,6 +837,31 @@ static void tui_keys_release(const char* why);
 static int g_cam_app = -1, g_cam_off = 0;
 static int g_cam_menu = 0, g_cam_bounced = 0;
 static long g_cam_reopen_ms = 0;
+/* Telephone (application 3, seen in the log of issue 239, E60 with the CIC's own Bluetooth calls): the call takes the
+ * focus and hides AA; after it Multimedia (6) is in front again, on its AUX page, and neither the focus nor the
+ * visibility event comes, so AA waited for Connect. AA left by a focus loss + telephone within 10 s + straight back to
+ * Multimedia for 1 s -> AA again. Any other application in between is the user's. A telephone page that comes right
+ * back over AA is not fought: AA then waits for Connect as before. */
+enum { CIC_APP_TELEPHONE = 3, CIC_APP_AFTER_CALL = 6 };
+static int g_call_took_aa = 0, g_call_back = 0;
+static long g_call_resume_ms = 0;
+static void call_tick(int app, long now) {
+    if (app < 0) return;
+    if (!g_focus_left || g_live_user || !g_aa_polling) { g_call_took_aa = 0; g_call_back = 0; return; }
+    if (app == CIC_APP_TELEPHONE) {
+        g_call_back = 0;
+        if (!g_call_took_aa && (unsigned long)(now - g_focus_left_ms) < 10000UL &&
+            !(g_call_resume_ms && (unsigned long)(g_focus_left_ms - g_call_resume_ms) < 5000UL)) {
+            g_call_took_aa = 1; alog("telephone in front: AA back after it");
+        }
+        return;
+    }
+    if (!g_call_took_aa) return;
+    if (app != CIC_APP_AFTER_CALL) { g_call_took_aa = 0; g_call_back = 0; return; }
+    if (++g_call_back < 4) return;
+    g_call_took_aa = 0; g_call_back = 0; g_call_resume_ms = now ? now : 1;
+    g_focus_left = 0; g_live_user = 1; alog("telephone left -> resume AA display");
+}
 static void cam_tick() {
     long now = mono_ms();
     static int last_v = -1;
@@ -861,7 +888,7 @@ static void cam_tick() {
         } else aal1_handback("camera");  /* also if our list came up while the view was not known yet */
         return;
     }
-    if (!g_cam_view) { g_cam_app = app; return; }
+    if (!g_cam_view) { g_cam_app = app; call_tick(app, now); return; }
     if (g_cam_took_aa && g_cam_app >= 0 && app >= 0 && app != g_cam_app) {
         g_cam_took_aa = 0;
         alog_val("camera guard: another application after the view -> AA stays hidden, app", app);
@@ -1135,7 +1162,7 @@ static bool asn_cic() {
     return k == 2;
 }
 static int voice_conn() { return asn_cic() ? 0 : SPEECH_CONN_VOICE; }   /* 0 = none */
-static void dsess_rebuild(const char* why);
+static void dsess_after_speech(bool prompt_only);
 static int speech_conn(int want) {
     return want == 2 ? voice_conn() : want ? SPEECH_CONN_MIC : 0;
 }
@@ -1147,7 +1174,7 @@ static int speech_scope() { return g_dra_mode ? g_aa_polling : g_live_disp; }
 /* Speech connections as the CarPlay port (bmw-cic-mmi cpl_hmi.cpp prompt_tick/voice_tick):
  * one request at a time, the next only after the CIC answered (audio ack/error listeners, by
  * handle) or SPEECH_ACK_MS passed (check the table before granting); refused -> retried
- * SPEECH_TRIES times SPEECH_RETRY_MS apart; kept SPEECH_HOLD_MS after the last "wanted".
+ * SPEECH_TRIES times SPEECH_RETRY_MS apart, the microphone then every SPEECH_SLOW_MS while the phone keeps it open; kept SPEECH_HOLD_MS after the last "wanted".
  * libcicaa writes FABNavi only between cicaa_voice_connection(1) (0x58 granted) and (0) (right
  * before its release). 2026-12-16: the CIC reset at a navigation prompt right after the
  * 0x58 request while FABNavi was already being written. HMI thread only (aux_tick). */
@@ -1155,12 +1182,17 @@ static int speech_scope() { return g_dra_mode ? g_aa_polling : g_live_disp; }
 #define SPEECH_HOLD_MS  100   /* bridge prompt chunks only: a longer hold delayed music return */
 #define SPEECH_RETRY_MS 1000
 #define SPEECH_TRIES    3
+/* The CIC refuses 0x2E until its speech service runs, about 70 s after the start (seen in the CarPlay port's logs, its
+ * issue 327), and the phone may keep the microphone open for that long: keep asking, but slower. Cars without BMW voice
+ * control may refuse for ever (issues 188, 222): SPEECH_MIC_TRIES is the end of it, about two minutes. */
+#define SPEECH_SLOW_MS   3000
+#define SPEECH_MIC_TRIES 40
+static int speech_tries_max(int conn) { return conn == SPEECH_CONN_MIC ? SPEECH_MIC_TRIES : SPEECH_TRIES; }
 enum { SP_IDLE = 0, SP_REQ, SP_ON, SP_REL };
 static struct { int st, conn, tries; unsigned short h; long since, last_want, retry_at; int want_conn; } g_sp;
 static fn_vint g_aa_voice_conn = 0;            /* libcicaa: cicaa_voice_connection (optional) */
 static fn_vint g_aa_voice_drop = 0;            /* libcicaa: cicaa_voice_drop (optional) */
 static fn_vint g_aa_mic_conn = 0;              /* libcicaa: cicaa_mic_connection (optional): mic voice detection gate */
-static void dsess_rebuild(const char* why);
 static int speech_in_flight() { return g_sp.st == SP_REQ || g_sp.st == SP_REL; }
 /* Cover phone startup only. Never displace a prompt or extend an actual mic session. */
 #define SPEECH_PTT_MS 2500u
@@ -1183,7 +1215,11 @@ static int speech_needs_tick() {
     if (speech_in_flight()) return 1;
     int t = speech_target(), held = g_sp.st == SP_ON ? g_sp.conn : 0;
     if (t == held) return g_sp.tries && t != g_sp.want_conn;   /* episode over: speech_apply clears the refusals */
-    return !(t && t == g_sp.want_conn && g_sp.tries >= SPEECH_TRIES);   /* given up for this episode */
+    if (t && t == g_sp.want_conn && g_sp.tries) {
+        if (g_sp.tries >= speech_tries_max(t)) return 0;                  /* given up for this episode */
+        if (mono_ms() - g_sp.retry_at < 0) return 0;                       /* refused: nothing to do until the next try */
+    }
+    return 1;
 }
 static void speech_voice_gate(int conn, int on) {
     if (conn == voice_conn() && g_aa_voice_conn) g_aa_voice_conn(on);
@@ -1199,12 +1235,14 @@ static void speech_released(int ok) {
     if (had == SPEECH_CONN_MIC && g_aa_mic_conn) g_aa_mic_conn(0);
     g_sp.st = SP_IDLE; g_sp.conn = 0; g_speech_have = 0;
     alog_val("speech: released conn", had); alog_val("speech: release ok", ok);
-    if (!speech_target()) dsess_rebuild("dsp audio: after speech");   /* the voice connection may have suspended ours */
+    static bool mic_used = false;                      /* since the music route was last looked at */
+    if (had == SPEECH_CONN_MIC) mic_used = true;
+    if (!speech_target()) { dsess_after_speech(ok && !mic_used); mic_used = false; }
 }
 static void speech_refused(long now) {
-    g_sp.st = SP_IDLE; ++g_sp.tries; g_sp.retry_at = now + SPEECH_RETRY_MS;
+    g_sp.st = SP_IDLE; ++g_sp.tries; g_sp.retry_at = now + (g_sp.tries < SPEECH_TRIES ? SPEECH_RETRY_MS : SPEECH_SLOW_MS);
     alog_val("speech: refused conn", g_sp.conn); alog_val("speech: attempt", g_sp.tries);
-    if (g_sp.tries >= SPEECH_TRIES) alog_val("speech: given up for this episode, conn", g_sp.conn);
+    if (g_sp.tries >= speech_tries_max(g_sp.conn)) alog_val("speech: given up for this episode, conn", g_sp.conn);
     g_sp.conn = 0; g_speech_have = 0;
 }
 /* From the audio connection listeners: 1 if the answer was ours. */
@@ -1261,7 +1299,7 @@ static void speech_apply() {
         if (!speech_issue(SP_REL, conn)) { alog("speech: release not sent"); g_sp.st = SP_ON; speech_released(0); }
         return;
     }
-    if (!target || g_sp.tries >= SPEECH_TRIES || now - g_sp.retry_at < 0) return;
+    if (!target || g_sp.tries >= speech_tries_max(target) || now - g_sp.retry_at < 0) return;
     if (!speech_issue(SP_REQ, target)) { g_sp.conn = target; speech_refused(now); }
 }
 /* ---------------- AA audio: media PCM on the music DSP (dra300) ----------------
@@ -1324,10 +1362,13 @@ static void media_verify() {
 #define AUDIO_CONN_MUTE 0x12
 #define RENEW_QUIET_MS  6000
 static volatile int g_renew_seen; static volatile long g_renew_at;
+static bool g_dsess_steady = false;   /* our connection was refreshed and nothing muted or took it since */
 static void audio_table_changed(void*, void*) {
     if (pthread_self() != g_iba_tid || !g_dsess_conn) return;
     unsigned state = 0;
-    if (!g_renew_seen && audio_listed(g_dsess_conn, &state) == 1 && state && audio_listed(AUDIO_CONN_MUTE) == 1) {
+    const int listed = audio_listed(g_dsess_conn, &state);
+    if (g_media_status != MEDIA_PENDING && (listed != 1 || state)) g_dsess_steady = false;
+    if (!g_renew_seen && listed == 1 && state && audio_listed(AUDIO_CONN_MUTE) == 1) {
         g_renew_seen = 1; alog("dsp audio: the CIC was about to sleep, our connection will be renewed");
     }
     if (g_renew_seen) g_renew_at = mono_ms();
@@ -1387,6 +1428,7 @@ static void dsess_rebuild(const char* why) {
     int rc = ((Connection)iba_a(0x08b9d460UL))(iba_cm(0x760), g_dsess_h, (unsigned short)g_dsess_conn);
     alog(why); alog_val("dsp audio: rebuild remove rc", rc);
     rc = media_request(g_dsess_conn);
+    g_dsess_steady = rc != 0;
     alog_val("dsp audio: rebuild build rc", rc); alog_val("dsp audio: handle", g_dsess_h);
 }
 /* HMI thread. A prompt or the Assistant is not interrupted: the removal waits for its end. */
@@ -1402,6 +1444,19 @@ static void dsess_writer_check() {
     g_dsess_lost = g_dsess_lost + 1;
     alog_val("dsp audio: writer lost, remove rc", rc); alog_val("dsp audio: writer lost, times", g_dsess_lost);
     if (dsess_gave_up()) alog("dsp audio: writer keeps failing, no AA music until the next session");
+}
+/* A navigation prompt (0x58) plays over 0x80, which goes on: remove + build after it only cut the music for about
+ * 0.7 s (issues 31, 194; idea of PR 216). Still done when the music may be silent: 0x9A, after the microphone,
+ * connection not refreshed yet, muted or taken meanwhile, or the table can't be read. A DSP that stops anyway is
+ * seen by aadsp (DRA_STALL_FLAG). */
+static void dsess_after_speech(bool prompt_only) {
+    unsigned state = 0;
+    if (prompt_only && g_dsess_steady && g_dsess_conn == 0x80 && media_confirmed() &&
+        audio_listed(g_dsess_conn, &state) == 1 && !state) {
+        alog("dsp audio: music kept after the prompt");
+        return;
+    }
+    dsess_rebuild("dsp audio: after speech");
 }
 /* HMI thread: retain ownership until a later tick reaps the child. */
 static int g_dspaux_timed_out;
@@ -1463,7 +1518,7 @@ static void dsess_apply() {
             alog("dsp audio: AA shown again -> build conn again (no remove)"); alog_val("dsp audio: reclaim build rc", rc);
         }
     }
-    if (g_dsess_old > 0) { int st = 0; if (waitpid(g_dsess_old, &st, WNOHANG) != 0) g_dsess_old = 0; }
+    if (g_dsess_old > 0) { int st = 0; int r = waitpid(g_dsess_old, &st, WNOHANG); if (r > 0 || (r < 0 && errno == ECHILD)) g_dsess_old = 0; }
     dsess_writer_check();
     if (dsess_want()) {
         if (dsess_gave_up()) { dspaux_poll(); return; }
@@ -1489,6 +1544,7 @@ static void dsess_apply() {
         }
         if (g_dsess_pid && !g_dsess_conn && mono_ms() - g_dsess_ms >= 1500) {   /* 3) connection */
             const bool early_music = file_exists(DRA_SIGNAL_FLAG);
+            g_dsess_steady = false;
             int rc = media_request(dsess_conn_id());
             /* Car 2026-12-16: the first build alone left the music silent until the first
                remove + build after a navigation prompt. Always refresh once, with or
@@ -1915,6 +1971,15 @@ static void auto_tick(bmw::PluginApp* app) {
     g_step = "menu hold";
     menu_hold(mono_ms());
     g_step = "park";
+    /* cicaalive ended while AA was hidden: there is no picture left to show again. Shown "again", AA's page came up
+       empty with the menu hidden until the session ended. So the park is forgotten and the poll thread starts a new
+       display when AA is opened. A close that was not confirmed (AUTO_BLOCKED) is tried again first. */
+    if (!g_auto_player.active() && !g_dsp_pid && (g_parked || g_park_want) && !g_park_drop) {
+        g_parked = 0; g_park_want = 0; g_park_lost = 1; unlink(AAP_PARK_FLAG);
+        if (g_opt_page) { g_opt_page = 0; g_main_pending = 1; }
+        if (g_auto_player.phase == AUTO_BLOCKED && !abort) g_auto_player.stop(b, now);
+        alog("fast switch: cicaalive ended while AA was hidden, a new display starts when AA is opened");
+    }
     park_tick(app);
     g_step = "AA page";
     page_front_tick(app);
@@ -1939,7 +2004,7 @@ static void* auto_worker(void*) {
             }
         } else if (!finish) {
             waiting = 0;
-            if (!iba_queue(TASK_DISPLAY)) { if (++queue_failed >= 4) { auto_publish("Cannot communicate with the CIC."); finish = 1; } }
+            if (!iba_queue(TASK_DISPLAY)) { if (++queue_failed >= 4) { auto_publish(iba_profile_select() ? "Cannot communicate with the CIC." : "Different HmiMain: not compatible"); finish = 1; } }
             else queue_failed = 0;
         }
         if (finish) {
@@ -2114,7 +2179,7 @@ static void aa_poll_body() {
     bmw::PluginApp* app = g_app;
     char st[96];
     int live_req = 0;
-    g_live_user = 1; g_start_ask = 0; keymap_load();
+    g_live_user = 1; g_start_ask = 0; g_park_lost = 0; keymap_load();
     if (g_auto_session && g_recover_hidden) { g_live_user = 0; g_focus_left = 1; }   /* reconnect in the background */
     alog("=== AA session ===");
     show_step(app, waiting_text());
@@ -2129,6 +2194,9 @@ static void aa_poll_body() {
         for (int i = 0; i < 20 && !g_poll_quit; ++i) nanosleep(&delay, 0);
         if (g_poll_quit) break;
         if (!g_aa_busy()) break;
+        /* The display ended while AA was hidden: its request is over, once the worker that closed it has ended (it
+           would drop the next request). A stuck DSP is then rebooted below like after any other end. */
+        if (g_park_lost) { if (auto_busy_control()) continue; g_park_lost = 0; live_req = 0; }
         if (!picture && g_l1_shown && aal1_flips() != initial_flips) {
             picture = true; picture_ms = (unsigned)mono_ms();
         }
@@ -2190,6 +2258,7 @@ static void aa_poll_body() {
     g_media_shown[0] = 0;
     show_step(app, g_user_off ? "AA disconnected" : g_recover_n ? "Reconnecting phone" :
                    str_eq(st, "No phone") ? "Check the phone cable" :
+                   str_eq(st, "No USB power") ? "USB off: restart the CIC" :
                    str_eq(st, "Session ended") ? "AA disconnected" : "Unable to start AA");
     g_aa_polling = 0;
     status_line(app);                  /* Disconnect hidden again */
@@ -2219,9 +2288,9 @@ static bool connect_aa(bmw::PluginApp* app, int automatic) {
         /* Start the display right here as well: if the poll thread's earlier request was
            dropped (worker still closing after a quick OPTION -> Connect), pressing Connect
            again now always brings AA back. auto_request() ignores it while busy. With the DSP
-           left stuck or without our image the poll thread starts it, once that is solved. */
+           left stuck, without our image or after a display that ended while hidden the poll thread starts it. */
         if (!g_live_disp && live_video_ready()) {
-            if (g_dsp_stale || g_patch_bad) g_start_ask = 1;
+            if (g_dsp_stale || g_patch_bad || g_park_lost) g_start_ask = 1;
             else auto_request(1);
         }
         return true;
@@ -2417,11 +2486,10 @@ static bool onSwitchAudio(void* obj, const bmw::Parcel& p) {
  * "Auto (phone)" is a session without it: a change from or to that one ends a running session (like AA Audio),
  * the others apply at once. */
 static bool onNight(void* obj, const bmw::Parcel&, int mode) {
-    static const char* const kText[4] = {"car\n", 0, "day\n", "night\n"};
+    static const char* const kText[4] = {"car\n", "phone\n", "day\n", "night\n"};
     int old = night_mode();
     if (mode != old) {
-        if (kText[mode]) put_file(AAP_DAYNIGHT_TXT, kText[mode]);
-        else unlink(AAP_DAYNIGHT_TXT);
+        put_file(AAP_DAYNIGHT_TXT, kText[mode]);
         mode = night_mode();                       /* what was really stored */
         alog_val("Day/Night mode", mode);
     }
@@ -3033,6 +3101,7 @@ static void clamp_read() {
         {0, 0x08cc72e8U, 0xb44},                                                  /* 9283417A */
         {kXlatE60, 0x08cc643cU, 0xb44}, {kXlatF30, 0x08cc76f0U, 0xb44},           /* B1107 1121A, 1123S */
         {kXlatF10Q, 0x08cc76f0U, 0xb44}, {kXlat1123Q, 0x08cc76f0U, 0xb44}, {kXlat1123O, 0x08cc73d4U, 0xb44},
+        {kXlat1123G, 0x08cc6cf8U, 0xb44},
         {kXlatC13, 0x08bd3cacU, 0xb44}, {kXlatB1009, 0x08bd3cacU, 0xb44},         /* B1009-500-1019C */
         {kXlat0947B, 0x08a2e230U, 0xb3c}, {kXlatB0909, 0x089b0804U, 0x239c}};
     const IbaProfile* p = iba_profile_select();

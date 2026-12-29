@@ -163,7 +163,9 @@ static void *voice_thread(void *arg)
     fd = snd_pcm_file_descriptor(pcm, SND_PCM_CHANNEL_PLAYBACK);
     g_play_prefill = 1; g_play_prefill_ms = mic_ms();
     if (g_mic_lg) g_mic_lg("voice: AA speech -> playback device %d FABNavi (frag %d)", VOICE_DEV, frag);
-    while (g_play_run) {   /* cleared only when nothing is left to play, or by mic_session_end */
+    /* g_play_run only goes to 0 together with g_speech_want: nothing left in the ring can be played from then on, and
+       waiting for it to run empty kept this thread and FABNavi open after a session cut while a prompt was playing. */
+    while (g_play_run) {
         unsigned w = g_aring->wpos[1], i;
         const unsigned char *d = aring_data((aring_hdr *)g_aring, 1);
         if (w - rpos > ARING_CH) rpos = w - ARING_CH / 2;               /* fell behind */

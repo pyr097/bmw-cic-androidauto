@@ -145,6 +145,7 @@ static int dsp_patch_ensure();
 static int bad;                           /* dsp_patch_ensure calls that fail */
 static int dsp_patch_ensure() { ev+=g_dsp_stale?'R':'l'; g_dsp_stale=0; if(bad){--bad;return 0;} return 1; }
 static void aa_poll_body();
+static volatile int g_park_lost;
 """ + part("static void aa_poll_body() {", "\n}\n") + "\n}\n" + r"""
 static void run(int n,void (*f)(int)) { ev=""; tick=0; last=n; on_tick=f; g_live_disp=busy=g_l1_shown=0; g_dsp_stale=0; aa_poll_body(); }
 static void dies(int t) {                 /* picture up, cicaalive exits 3, Connect pressed while it still closes */
@@ -161,6 +162,14 @@ static void leaves(int t) {               /* left AA, exit 3 at the stop, back i
 }
 static void asks(int t) { if(t==9) { assert(ev=="llllll" && g_patch_bad); g_start_ask=1; } }
 static void healthy(int t) { if(t==3) g_live_disp=0; if(t==4) g_start_ask=1; }
+static void hidden(int t) {               /* cicaalive ends while AA is hidden; opened again while its worker still closes */
+    if(t==3) { g_live_user=0; g_park_want=1; g_live_disp=0; }
+    if(t==5) { g_park_want=0; g_park_lost=1; busy=1; }          /* auto_tick */
+    if(t==6) g_live_user=1;
+    if(t==8) { assert(ev=="lS" && g_park_lost); busy=0; }
+}
+static void hidden_stuck(int t) { hidden(t); if(t==5) g_dsp_stale=1; if(t==7) g_start_ask=1; }
+static void hidden_away(int t) { if(t!=6 && t!=8) hidden(t); if(t==8) busy=0; if(t==12) { assert(ev=="lS"); g_live_user=1; } }
 int main() {
     Backend b;
     reaped=3<<8; g_dsp_pid=7; assert(live_reap() && g_dsp_stale && !g_dsp_pid);
@@ -175,7 +184,11 @@ int main() {
     bad=1; run(5,0); assert(ev=="llSX" && !g_patch_bad);
     bad=100; run(12,0); assert(ev=="llllll" && g_patch_bad);
     bad=7; run(14,asks); assert(ev=="llllllllSX" && !g_patch_bad);
-    bad=0; g_live_user=0;
+    bad=0;
+    run(12,hidden); assert(ev=="lSSX" && !g_park_lost);
+    run(12,hidden_stuck); assert(ev=="lSRSX");
+    run(14,hidden_away); assert(ev=="lSSX");
+    g_live_user=0;
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
@@ -183,3 +196,40 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["g++","-std=c++11","-x","c++","-","-o",str(exe)],input=stuck,text=True,check=True)
     subprocess.run([exe],check=True)
 print("PASS stuck DSP noted at every exit, rebooted before the next display start")
+
+# auto_tick forgets the park once the player has stopped with cicaalive gone, and only then.
+lost = r"""
+#include <cassert>
+#define AAP_PARK_FLAG "park"
+#define unlink(x) (++unlinked)
+enum { AUTO_IDLE, AUTO_PLAYING, AUTO_STOPPING, AUTO_BLOCKED };
+struct B {}; static int unlinked, stops;
+static struct { int phase; bool active() const { return phase==AUTO_PLAYING||phase==AUTO_STOPPING; }
+    void stop(B&,long) { ++stops; phase=AUTO_STOPPING; } } g_auto_player;
+static int g_dsp_pid, g_parked, g_park_want, g_park_drop, g_park_lost, g_opt_page, g_main_pending;
+static void alog(const char*) {}
+static bool tick(int phase,int pid,int parked,int want,int drop,int abort,int opt) {
+    B b; long now=0; g_auto_player.phase=phase; g_dsp_pid=pid; g_parked=parked; g_park_want=want; g_park_drop=drop;
+    g_opt_page=opt; g_park_lost=g_main_pending=stops=unlinked=0;
+""" + part("    if (!g_auto_player.active() && !g_dsp_pid && (g_parked", "    park_tick(app);") + r"""
+    assert(!g_park_lost || (!g_parked && !g_park_want && unlinked==1));
+    return g_park_lost;
+}
+int main() {
+    assert(!tick(AUTO_PLAYING,7,1,1,0,0,0) && g_parked);          /* hidden, decoder running */
+    assert(!tick(AUTO_STOPPING,0,1,1,0,0,0));                     /* still closing */
+    assert(!tick(AUTO_IDLE,0,0,0,0,0,0));                         /* not hidden */
+    assert(!tick(AUTO_IDLE,0,1,1,1,0,0) && g_park_drop);          /* stopped on purpose: park_tick forgets it */
+    assert(!tick(AUTO_BLOCKED,7,1,1,0,1,0));                      /* CIC not answering, cicaalive still there */
+    assert(tick(AUTO_IDLE,0,1,1,0,0,0) && !stops && !g_main_pending);
+    assert(tick(AUTO_IDLE,0,1,0,0,0,0));                          /* opened again in the same tick */
+    assert(tick(AUTO_IDLE,0,0,1,0,0,1) && g_main_pending && !g_opt_page);   /* OPTION asked for the plugin page */
+    assert(tick(AUTO_BLOCKED,0,1,1,0,0,0) && stops==1);           /* close not confirmed: once more */
+    assert(tick(AUTO_BLOCKED,0,1,1,0,1,0) && !stops);
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp)/"lost.exe"
+    subprocess.run(["g++","-std=c++11","-x","c++","-","-o",str(exe)],input=lost,text=True,check=True)
+    subprocess.run([exe],check=True)
+print("PASS cicaalive ended while AA was hidden: new display at the next opening")

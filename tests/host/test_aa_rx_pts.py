@@ -23,6 +23,15 @@ typedef struct { void *ctx; int (*recv)(void *, unsigned char *, int, int); } aa
 typedef void (*aa_log_fn)(const char *, ...);
 typedef int mbedtls_ssl_context;
 #define MBEDTLS_ERR_SSL_WANT_READ -1
+#define AAP_SD_ONLY "sd"
+#define O_WRONLY 1
+#define O_CREAT 2
+#define O_TRUNC 4
+static int sd_only;
+static int test_open(const char *p, int f, int m) { assert(!strcmp(p,AAP_SD_ONLY)); ++sd_only; return 9; }
+static int test_close(int f) { assert(f==9); return 0; }
+#define open test_open
+#define close test_close
 """ + section(core, "enum { CH_CONTROL", "static aa_t g_aa;") + r"""
 static int g_aa_stale_frames;
 static unsigned long long tick;
@@ -115,13 +124,31 @@ int main(void) {
             assert(read_msg(&a,0)==0);
         }
         frame(3,10,i,1);
-        assert(read_msg(&a,0)==(i?-2:1));
+        assert(read_msg(&a,0)==1 && a.msgn==(i?11:RXCAP) && !a.pending && !a.vskip);
+        if(i) assert(a.msg==a.single && !a.msg[0] && !a.msg[9] && a.msg[10]==0xff);
+        assert(a.vbig==0);             /* only counted at 720p */
     }
+    /* At 720p the third one ends the session, with 800x480 noted; normal pictures between them do not reset it. */
+    a.hd=1;
+    for(i=0;i<3;i++) {
+        int j;
+        for(j=0;j<12;j++) { frame(3,j?8:9,32768,1); assert(read_msg(&a,0)==0); frame(4,11,8,'k'); assert(read_msg(&a,0)==1 && a.msg_ch==4 && a.msgn==8); }
+        frame(3,10,100,1);
+        assert(sd_only==0);
+        assert(read_msg(&a,0)==(i==2?-2:1));
+        if(i<2) { frame(3,9,100,'n'); frame(3,10,100,'n'); assert(read_msg(&a,0)==1 && a.msgn==200); }
+    }
+    assert(sd_only==1 && a.vbig==3);
+    a.hd=0; a.vbig=0; a.rxr=0;
     /* Video assembled in the shared ring: base 10 bytes before the reservation. */
     a.rxn=0; ring_on=1; a.vfd=a.cfd=-1;
     frame(3,9,16000,'R'); frame(3,8,16000,'S'); frame(3,10,100,'T');
     assert(read_msg(&a,0)==1 && a.msg==ring+54 && a.msgn==32100 && !a.vring && !a.pending);
     for(i=0;i<32100;i++) assert(a.msg[i]==(i<16000?'R':i<32000?'S':'T'));
+    /* More than announced: moved out of the ring, nothing lost. */
+    frame(3,9,40000,'a'); frame(3,8,40000,'b'); frame(3,10,40000,'c');
+    assert(read_msg(&a,0)==1 && a.msg==a.frag[3].data && a.msgn==120000 && !a.vring);
+    for(i=0;i<120000;i++) assert(a.msg[i]==(i<40000?'a':i<80000?'b':'c'));
     /* A video single while a ring fragment is open: the fragment moves to owned storage. */
     frame(3,9,16000,'U');
     assert(read_msg(&a,0)==0 && a.vring==ring+54);

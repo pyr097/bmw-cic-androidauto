@@ -168,7 +168,9 @@ static int open_phone(aa_transport_t *t)
     int rc, i, wait_s = aa_wifi_on() ? 60 : 30;   /* Bluetooth, joining the Wi-Fi: takes longer than a cable */
     for (i = 0; i < 3; ++i) {
         rc = aa_usb_open(lg, st, wait_s, t);
-        if (rc == AA_USB_WAS_RESET) {   /* at most once: aa_usb_open clears the reason */
+        /* Up to three: after a session without a goodbye, a phone that does not answer, io-usb restarted. */
+        int again;
+        for (again = 0; rc == AA_USB_WAS_RESET && again < 3; ++again) {
             aa_usb_close();
             sleep(3);
             rc = aa_usb_open(lg, st, wait_s, t);
@@ -178,7 +180,7 @@ static int open_phone(aa_transport_t *t)
         st("AA: phone over Wi-Fi");
         if (aa_wifi_open(lg, t) == 0) { g_wireless = 1; return 0; }
     }
-    return -1;
+    return AA_USB_WIFI;            /* waiting on Wi-Fi, but the connection did not come up */
 }
 static void close_phone(void)
 {
@@ -232,7 +234,7 @@ static void *worker(void *arg)
             int opened = open_phone(&t);
             if (opened != 0) {
                 snprintf(g_result, sizeof g_result, "no Android Auto phone detected");
-                st("No phone");
+                st(opened == AA_USB_NO_POWER ? "No USB power" : "No phone");
                 close_phone();
                 break;
             }
@@ -267,7 +269,7 @@ int cicaa_start(void)
     pthread_attr_t a;
     pthread_t t;
     if (g_busy) return 1;
-    aa_input_reset();
+    aa_input_flush();
     g_busy = 1;
     g_result[0] = 0;
     snprintf(g_status, sizeof g_status, "starting...");

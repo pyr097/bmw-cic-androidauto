@@ -46,6 +46,7 @@ enum { AV_MEDIA_TS = 0x0000, AV_MEDIA = 0x0001, AV_SETUP_REQ = 0x8000, AV_START 
        INPUT_BINDING_REQ = 0x8002, INPUT_BINDING_RESP = 0x8003 };
 
 #define RXCAP 262144
+#define VBIG_TRIES 3     /* oversize pictures in a session before 800x480 is used instead */
 /* Largest USB frame: 8-byte header + 16-bit payload length. rx is consumed by
  * advancing rxr; the unread tail is moved to the front only when less than
  * one such frame (plus one 16 KiB URB) still fits behind it. */
@@ -77,6 +78,8 @@ typedef struct {
        msg base 10 bytes before the reservation, so msgid + u64 timestamp sit in
        the record header space and the Annex-B bytes start the record payload. */
     unsigned char *vring; size_t vring_cap;
+    /* A video message over RXCAP (the DSP takes no more either) is decrypted and thrown away: bytes so far. */
+    size_t vskip; unsigned vbig;
     unsigned long input_count, input_max_us;
     int msg_ch, msg_flags, hd;
     const unsigned char *tin_view; /* borrowed only during synchronous ssl_read */
@@ -297,6 +300,7 @@ static int read_msg(aa_t *a, int timeout_ms)
                 if ((fl & F_FIRST) && ch == CH_VIDEO) {
                     size_t total = ((size_t)f[4] << 24) | ((size_t)f[5] << 16) | ((size_t)f[6] << 8) | f[7];
                     a->vring = NULL;
+                    a->vskip = 0;
                     if (total <= RXCAP) (void)vring_take(a, total + 16384);
                 }
                 if (ch == CH_VIDEO && a->vring) {
@@ -326,6 +330,15 @@ static int read_msg(aa_t *a, int timeout_ms)
                 if (ch == CH_VIDEO && a->vring) { a->msg = a->vring; cap = a->vring_cap - 1; }
                 else a->msg = a->frag[ch].data;
                 a->msgn = a->frag[ch].n;
+                if (ch == CH_VIDEO) {
+                    if (a->vring && a->msgn + sz > cap) {        /* longer than announced */
+                        if (vring_evict(a, ch)) { a->lg("AA fragment storage exhausted ch=%d", ch); return -2; }
+                        a->msg = a->frag[ch].data;
+                        cap = RXCAP;
+                    }
+                    if (!a->vskip && a->msgn + sz > cap) a->vskip = a->msgn;
+                    if (a->vskip) { a->msg = a->single; a->msgn = 0; cap = sizeof a->single - 1; }
+                }
             }
             if (ch == CH_VIDEO && (fl & F_FIRST)) {
                 if (single) { a->video_first = mono_us(); a->tls_us = 0; }
@@ -399,7 +412,23 @@ static int read_msg(aa_t *a, int timeout_ms)
                 if (ch == CH_VIDEO && a->msg == a->vring) a->vring = NULL;
                 return 1;
             }
+            if (ch == CH_VIDEO && a->vskip) { a->vskip += a->msgn; a->msgn = 0; }
             if (fl & F_LAST) {
+                if (ch == CH_VIDEO && a->vskip) {
+                    a->lg("AA video message of %u bytes, more than the DSP takes: dropped", (unsigned)a->vskip);
+                    a->vskip = 0;
+                    if (a->hd && ++a->vbig >= VBIG_TRIES) {
+                        int f = open(AAP_SD_ONLY, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+                        if (f >= 0) close(f);
+                        a->lg("AA pictures too big at 720p: SD on reconnect");
+                        return -2;
+                    }
+                    /* av_push refuses this stand-in, so the drop goes the usual way: ACK, new IDR. */
+                    memset(a->single, 0, 10);
+                    a->single[10] = 0xff;
+                    a->msg = a->single;
+                    a->msgn = 11;
+                }
                 if (ch == CH_VIDEO) {
                     a->video_first = a->frag_first;
                     a->tls_us = a->frag_tls_us;
@@ -467,6 +496,13 @@ static struct { int kind, code, val; unsigned long long queued; } g_inq[32];
 static unsigned g_inw, g_inr;
 static volatile int g_proj = 1;        /* 1 projected (AA on screen), 0 native */
 static volatile int g_proj_req;        /* 1 = plugin asks projection back */
+/* Before a new connection: a Disconnect or key pressed after the last session was over is not for this one. */
+void aa_input_flush(void)
+{
+    pthread_mutex_lock(&g_inmu);
+    g_inr = g_inw;
+    pthread_mutex_unlock(&g_inmu);
+}
 int cicaa_input(int kind, int code, int value)
 {
     int ok = 0;
@@ -478,13 +514,6 @@ int cicaa_input(int kind, int code, int value)
     if (ok && (kind == CICAA_IN_KEY || kind == CICAA_IN_REL)) aa_usb_wake_input();
 #endif
     return ok ? 0 : -1;
-}
-/* A Disconnect or key left over from the last session must not reach the new one. */
-void aa_input_reset(void)
-{
-    pthread_mutex_lock(&g_inmu);
-    g_inr = g_inw;
-    pthread_mutex_unlock(&g_inmu);
 }
 int cicaa_projection(void) { return g_proj; }
 void cicaa_project(void) { g_proj_req = 1; }
@@ -631,10 +660,10 @@ static int driver_right(void)
     return *p == 'r' || *p == 'R';
 }
 /* NIGHT_DATA(10), the Day/Night page of the plugin: fixed day or night, or worked out from the sun at the car's
- * position (aa_night.h). Not announced for "Auto (phone)", nor for "Auto (car)" while the CIC's clock is not set:
+ * position (aa_night.h). "Auto (car)" is the default. Not announced for "Auto (phone)", nor for "Auto (car)" while the CIC's clock is not set:
  * the phone then decides. daynight.txt is read at each connection, a change during a session is CICAA_IN_NIGHT. */
 #define NIGHT_CHECK_US 10000000ULL
-static struct { int on, mode, val, have_pos; double lat, lon; unsigned long long next; } g_night;
+static struct { int on, mode, val, have_pos, again; double lat, lon; unsigned long long next; } g_night;
 static int night_clock(long *utc)
 {
     time_t now = time(0); struct tm tm; int dst, zone;
@@ -664,7 +693,7 @@ static void night_begin(aa_t *a)
     g_night.mode = AAP_NIGHT_MODE(read_small(AAP_DAYNIGHT_TXT, b, sizeof b) ? b[0] : 0);
     if (g_night.mode == AAP_NIGHT_PHONE) return;
     if (!night_update()) { a->lg("DAYNIGHT not sent: the CIC's clock is not set"); return; }
-    g_night.on = 1; g_night.next = mono_us() + NIGHT_CHECK_US;
+    g_night.on = 1; g_night.again = 1; g_night.next = mono_us();
 }
 static void night_send(aa_t *a)
 {
@@ -676,12 +705,14 @@ static void night_send(aa_t *a)
     a->lg("DAYNIGHT -> phone: %s (%s)", g_night.val == 1 ? "night" : "day",
           g_night.mode != AAP_NIGHT_CAR ? "fixed" : g_night.have_pos ? "sun at the CIC's position" : "no position yet");
 }
-/* From the main loop: at most one look every 10 s, one message per change. */
+/* From the main loop: at most one look every 10 s, one message per change. Once more with the first picture: phones
+ * showed the light map until the theme was set again by hand (issues 197, 205), so the one sent before it is not enough. */
 static void night_tick(aa_t *a)
 {
     if (!g_night.on || !a->vframes || mono_us() < g_night.next) return;
     g_night.next = mono_us() + NIGHT_CHECK_US;
-    if (night_update()) night_send(a);
+    if (night_update() || g_night.again) night_send(a);
+    g_night.again = 0;
 }
 static int send_sd_response(aa_t *a)
 {

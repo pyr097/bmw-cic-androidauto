@@ -180,7 +180,7 @@ typedef struct { unsigned count, owner; } pthread_mutex_t;
 typedef struct { unsigned count, owner; } pthread_cond_t;
 typedef struct { uint32_t _opaque[32]; } pthread_attr_t;   /* larger than QNX's: libc.so.2 initialises its own part */
 typedef void pthread_mutexattr_t;
-typedef void pthread_condattr_t;
+typedef struct { uint32_t _opaque[16]; } pthread_condattr_t;   /* larger than QNX's, as pthread_attr_t */
 #define PTHREAD_MUTEX_INITIALIZER {0x80000000u, 0xffffffffu}
 #define PTHREAD_COND_INITIALIZER {0xfffffffbu, 0xffffffffu}
 #define PTHREAD_CREATE_DETACHED 1
@@ -197,6 +197,11 @@ int pthread_mutex_init(pthread_mutex_t *, const pthread_mutexattr_t *);
 int pthread_mutex_lock(pthread_mutex_t *);
 int pthread_mutex_trylock(pthread_mutex_t *);
 int pthread_mutex_unlock(pthread_mutex_t *);
+int pthread_condattr_init(pthread_condattr_t *);
+int pthread_condattr_destroy(pthread_condattr_t *);
+int pthread_condattr_setclock(pthread_condattr_t *, clockid_t);
+int pthread_cond_init(pthread_cond_t *, const pthread_condattr_t *);
+int pthread_cond_destroy(pthread_cond_t *);
 int pthread_cond_wait(pthread_cond_t *, pthread_mutex_t *);
 int pthread_cond_timedwait(pthread_cond_t *, pthread_mutex_t *, const struct timespec *);
 int pthread_cond_signal(pthread_cond_t *);

@@ -1,6 +1,7 @@
 # Optional settings
 
-Android Auto works without any of these. Each setting is a small text file.
+Android Auto works without any of these. The everyday choices are on the
+[Settings page](usage.md#the-settings-page); the ones below are small text files.
 
 **To change one:** put the file in the root of the install stick and plug it in, as for an
 [installation](install.md#step-2-install-in-the-car). The CIC does not restart; the value is used

@@ -27,6 +27,7 @@
 #include "aap_paths.h"
 #include "aac_sil.h"
 #include "aap_alog.h"
+#include "cond_mono.h"
 #include <devctl.h>
 #include <sys/procfs.h>
 
@@ -97,6 +98,8 @@ static struct {
     int start_sent, pending, stream_exhausted, ack_timeout;
     int reboot_used, recovery; /* one reboot per player process, across AAC retries */
 } d = { 0, 0, 0, 0, {-1, 0, 0}, 0, PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER };
+
+static clockid_t g_cv_clk = CLOCK_REALTIME;   /* clock of d.cv */
 
 /* v48d: DSP callbacks run on libdspipc's own threads (small stack, unknown size
  * semantics; writer_dm642 clamps size to 0xfe). Callback = copy <=256 bytes to a
@@ -272,7 +275,7 @@ static int dsp_start(void)
     cmd_u32("MuteTrigger", 0xa4, 0);
     if (send_cmd("Start", 0xe1, 0, 0)) return -1;
     d.start_sent = 1;
-    clock_gettime(CLOCK_REALTIME, &t); t.tv_sec += 2;
+    clock_gettime(g_cv_clk, &t); t.tv_sec += 2;
     pthread_mutex_lock(&d.mu);
     while (!d.started) if (pthread_cond_timedwait(&d.cv, &d.mu, &t)) break;
     pthread_mutex_unlock(&d.mu);
@@ -292,7 +295,7 @@ static void dsp_close(void)
         usleep(300000);
         if (d.pending) {
             struct timespec until;
-            clock_gettime(CLOCK_REALTIME, &until); ++until.tv_sec;
+            clock_gettime(g_cv_clk, &until); ++until.tv_sec;
             pthread_mutex_lock(&d.mu);
             while (!d.buf_back)
                 if (pthread_cond_timedwait(&d.cv, &d.mu, &until)) break;
@@ -364,7 +367,7 @@ static int pkt_flush(void)
     if (rc) { lg("senddata mra=%u rc=%d", (unsigned)d.mra, rc); return -1; }
     /* Check for a disconnect only on slow returns, off the normal frame path. */
     d.pending = 1;
-    clock_gettime(CLOCK_REALTIME, &t);
+    clock_gettime(g_cv_clk, &t);
     {
         int ticks;
         for (ticks = 0; ticks < 40; ++ticks) {
@@ -493,7 +496,7 @@ static int send_header(const uint8_t *avcc, uint32_t n, unsigned w, unsigned h)
 
 int main(int argc, char **argv)
 {
-    const char *logp = argc > 2 && argv[2][0] ? argv[2] : 0; int rc;
+    const char *logp = argc > 2 && argv[2][0] ? argv[2] : 0; int rc, lt_ok; pthread_t lt;
     clock_gettime(CLOCK_MONOTONIC, &g_t0);
     g_log = logp ? fopen(logp, "a") : 0;
     signal(SIGPIPE, SIG_IGN);
@@ -511,13 +514,16 @@ int main(int argc, char **argv)
       sigaction(SIGSEGV, &sa, 0); sigaction(SIGBUS, &sa, 0); sigaction(SIGILL, &sa, 0); sigaction(SIGFPE, &sa, 0); }
     signal(SIGTERM, on_term); signal(SIGINT, on_term); signal(SIGHUP, on_term);
     atexit(cm_emergency);
-    { pthread_t lt; pthread_create(&lt, 0, logger, 0); }
+    g_cv_clk = cond_init_mono(&d.cv);
+    lt_ok = pthread_create(&lt, 0, logger, 0) == 0;
     lg("cicaalive " AAP_VERSION " start pid=%d priority %d%s, log %s", getpid(), g_prio, g_prio_rc ? " (13 refused)" : "",
        g_alog.on ? "async" : "direct");
     g_dsp_c13 = argc > 3 && !strcmp(argv[3], "c13");
     rc = live(0);
     cm_stop();
-    g_quit = 1; usleep(120000); mq_drain();
+    g_quit = 1;
+    if (lt_ok) pthread_join(lt, 0);   /* it reads the queue and writes the log closed below */
+    mq_drain();
     lg("cicaalive exit rc=%d", rc);
     alog_close();
     if (g_log) fclose(g_log);

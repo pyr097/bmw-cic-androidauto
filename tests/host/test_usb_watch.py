@@ -15,7 +15,7 @@ code = r"""
 #define APPLE_VID 0x05ac
 #define TPLINK_VID 0x2357
 #define REALTEK_VID 0x0bda
-#define AA_USB_WIFI (-5)
+#define AA_USB_WIFI (-6)
 static int wifi_token; static int aa_wifi_token(void) { return wifi_token; }
 #define GOOGLE_VID 0x18d1
 #define AOA_PID_ACC 0x2d00
@@ -24,7 +24,7 @@ static int wifi_token; static int aa_wifi_token(void) { return wifi_token; }
 #define USBD_CONNECT_WILDCARD 0xffffffff
 #define USB_VERSION 1
 #define USBD_VERSION 1
-typedef struct {int iface;struct {unsigned vendor,device,dclass;} ident;} usbd_device_instance_t;
+typedef struct {int path,devno,iface;struct {unsigned vendor,device,dclass;} ident;} usbd_device_instance_t;
 typedef struct {int n;void *i,*r,*e;} usbd_funcs_t;
 typedef struct {unsigned v,d,c,s,p;} usbd_device_ident_t;
 typedef struct {int vusb,vusbd;usbd_device_ident_t *ident;usbd_funcs_t *funcs;int connect_wait;} usbd_connect_parm_t;
@@ -44,7 +44,7 @@ static void usbd_disconnect(void *h){assert(h==&opens);++closes;}
 #define devctl(a,b,c,d,e) (-1)
 #define O_RDONLY 0
 typedef struct {int tid,priority;unsigned long long sutime;} procfs_status;
-""" + usb[usb.index("static int find_inst"):usb.index('#include "aa_watch.inc"')] + \
+""" + usb[usb.index("static struct { int path, devno"):usb.index("static int ctl(")] + usb[usb.index("static int find_inst"):usb.index('#include "aa_watch.inc"')] + \
     watch[watch.index("int cicaa_idle_ms"):] + r"""
 int main(void){
     assert(cicaa_watch(1)==-2 && opens==1);              /* first 2 s: initial reports */
@@ -58,6 +58,10 @@ int main(void){
     wifi_token=0x40000003;assert(cicaa_watch(1)>0 && !(cicaa_watch(1)&0x40000000));
     g_inst[0].ident.vendor=0x2357;g_inst[0].ident.dclass=0xff;assert(cicaa_watch(1)==0x40000003);
     wifi_token=0;assert(!cicaa_watch(1));g_inst[0].ident.vendor=0x0bda;g_inst[0].ident.dclass=0;assert(!cicaa_watch(1));
+    /* a dongle that is no phone (issue 240): skipped, a phone in its place is not */
+    g_inst[0].ident.vendor=0x04e8;g_inst[0].ident.dclass=6;
+    g_inst[0].devno=3;g_not_phone.devno=3;g_not_phone.vid=0x04e8;g_not_phone.set=1;
+    assert(!cicaa_watch(1));g_inst[0].devno=4;assert(cicaa_watch(1)>0);g_not_phone.set=0;
     /* worker opens: the watcher's connection is closed, not reused, and the list forgotten */
     take_bus();assert(closes==1 && !g_conn && g_ninst==0);
     assert(!cicaa_watch(1) && opens==1);                 /* worker owns the bus: watcher keeps off */

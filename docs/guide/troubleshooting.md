@@ -22,6 +22,7 @@ and plug it in again: the installer first repairs the interrupted installation.
 | 81 | Files missing or damaged on the stick | Copy the whole zip again |
 | 82 | Cannot write to the CIC's hard disk | Try again; if it stays, open an issue |
 | 83 | Usually an unknown DSP image: your car is not supported yet | The image is copied to `AADUMP/`. See [Adding support for your car](new-car.md) |
+| `CIC DISK FULL` | No room on the CIC's hard disk | See `AAINSTALL.TXT`, which lists what fills it |
 | 85, 86 | Cannot write the plugin to the flash (86 also means no space) | Try again; if it stays, open an issue |
 | 87 | The video decoder could not be prepared | Copy the whole zip again; if it stays, open an issue |
 | other | | Open an issue with `AAINSTALL.TXT` |
@@ -40,6 +41,7 @@ and plug it in again: the installer first repairs the interrupted installation.
 |---|---|
 | `Waiting for phone 20%` | Unlock the phone. Try another **data** cable. |
 | `Check the phone cable` | Unplug the phone, plug it in again and select **Connect**. |
+| `USB off: restart the CIC` | The CIC switched its USB ports off. Restart it. |
 | `Unable to start AA` | Look at `AASETTINGS.TXT`: with `certificate=no`, put `AAHU.CRT` and `AAHU.KEY` on the stick and install again. Otherwise unplug the phone and try once more. |
 | `Different HmiMain: not compatible` | Your CIC software is not supported yet. See [Adding support for your car](new-car.md). |
 | `CIC not responding; restart the CIC.` | Restart the CIC: hold the volume knob for about 30 seconds. |

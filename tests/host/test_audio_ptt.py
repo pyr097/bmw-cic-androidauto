@@ -34,7 +34,8 @@ code = r"""
 #include <cstdint>
 static unsigned char table[160], rows[16];
 static unsigned long now;
-static int g_iba_tid=1, g_iba_cm=1, g_dsess_conn, rc=1;
+static int g_iba_tid=1, g_iba_cm=1, g_dsess_conn, rc=1, rebuilds;
+static void dsess_rebuild(const char*){++rebuilds;}
 static unsigned short g_dsess_h;
 static unsigned long mono_ms(){return now;}
 static int pthread_self(){return 1;}
@@ -47,6 +48,7 @@ static unsigned iba_handle(){return 22;}
 """ + section('static unsigned long g_audio_table_vptr', 'static void audio_table_changed') + section(
     'enum MediaStatus', 'static bool media_confirmed()') + section(
     'static bool media_confirmed()', '\n}') + '\n}\n' + section(
+    'static void dsess_after_speech(bool prompt_only) {', '\n}\n') + '\n}\n' + section(
     'static bool ptt_resolve', 'static int ptt_hook') + r"""
 int main(int argc,char** argv){
     assert(audio_listed(128)==-1);
@@ -68,6 +70,15 @@ int main(int argc,char** argv){
     media_request(128); now+=8000; media_verify(); assert(media_confirmed());
     media_request(128); assert(media_result(22,0) && !media_confirmed());
     media_request(128); assert(media_result(22,1) && media_confirmed());
+    /* after a navigation prompt: 0x80 stays only when refreshed, playing and never disturbed */
+    rows[4]=0; dsess_after_speech(true); assert(rebuilds==1);
+    g_dsess_steady=true; audio_table_changed(0,0); dsess_after_speech(true); assert(rebuilds==1);
+    dsess_after_speech(false); assert(rebuilds==2);
+    rows[4]=1; dsess_after_speech(true); assert(rebuilds==3);
+    audio_table_changed(0,0); rows[4]=0; dsess_after_speech(true); assert(rebuilds==4 && !g_dsess_steady);
+    g_dsess_steady=true; rows[0]=46; audio_table_changed(0,0); assert(!g_dsess_steady); rows[0]=128;
+    g_dsess_steady=true; *(unsigned*)(table+100)=0; dsess_after_speech(true); assert(rebuilds==5); *(unsigned*)(table+100)=1;
+    g_dsess_conn=0x9A; rows[0]=(unsigned char)0x9A; dsess_after_speech(true); assert(rebuilds==6); rows[0]=128; g_dsess_conn=128;
     rc=0; media_request(128); assert(!media_confirmed() && g_media_status==MEDIA_REFUSED);
     unsigned short buf[256]={};
     unsigned valid=0,decode=0;

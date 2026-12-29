@@ -22,9 +22,11 @@ code = r"""
 #define APPLE_VID 0x05ac
 #define TPLINK_VID 0x2357
 #define REALTEK_VID 0x0bda
-#define AA_USB_WIFI (-5)
+#define AA_USB_WIFI (-6)
 static int wifi_token; static int aa_wifi_token(void) { return wifi_token; }
 #define AA_USB_WAS_RESET (-4)
+#define AA_USB_NO_POWER (-5)
+static int g_reset_tried, g_ctl_silent;
 #define AOA_START_FAILED (-3)
 #define AOA_START_TRIES 3
 #define AOA_ASKS 4
@@ -67,7 +69,7 @@ static int usbd_connect(usbd_connect_parm_t *cp, void **h) {
     if (!up) return 5;
     *h = &up; return 0;
 }
-static void aa_ehci_log(aa_log_fn l, const char *w) {}
+static int aa_ehci_log(aa_log_fn l, const char *w) { return 0; }
 static int aa_iousb_stop(aa_log_fn l) { up = 0; return 0; }
 static int aa_iousb_start(aa_log_fn l) { ++starts; if (start_ok) up = 1; return start_ok ? 0 : -1; }
 static int aoa_switch(usbd_device_instance_t *in) {
@@ -78,7 +80,8 @@ static int aoa_switch(usbd_device_instance_t *in) {
     return 2;
 }
 static int open_accessory(usbd_device_instance_t *in) { return 0; }
-""" +     cut(usb, "static unsigned g_try;" if "static unsigned g_try;" in usb else "static int find_inst", '#include "aa_watch.inc"') + cut(usb, "static int still_dead(void)", "/* V61: USB reset") + r"""
+""" +     cut(usb, "static struct { int path, devno", "static int ctl(") + \
+    cut(usb, "static unsigned g_try;" if "static unsigned g_try;" in usb else "static int find_inst", '#include "aa_watch.inc"') + cut(usb, "static int still_dead(void)", "/* V61: USB reset") + r"""
 int main(void) {
     aa_transport_t t; int i;
     for (i = 0; i < 3; i++) { g_inst[i].devno = i; g_inst[i].ident.vendor = 0x1234 + i; g_inst[i].ident.dclass = 0xff; }

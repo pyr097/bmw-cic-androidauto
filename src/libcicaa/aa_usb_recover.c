@@ -181,18 +181,19 @@ static void hc_unmap(volatile uint32_t *r)
     munmap_device_memory((void *)r, 0x100);
 }
 
-static void ohci_ports_log(aa_log_fn lg, const char *when);
+static int ohci_ports_log(aa_log_fn lg, const char *when);
 
-void aa_ehci_log(aa_log_fn lg, const char *when)
+int aa_ehci_log(aa_log_fn lg, const char *when)
 {
     struct hc_at a;
     volatile uint32_t *r;
     char ports[80] = "";
     int h = pci_attach(0);
     unsigned i, n, op, at = 0;
+    int off = 0, powered = 0;            /* EHCI ports read, and those with power */
     if (h == -1) {
         lg("EHCI %s: pci_attach errno %d", when, errno);
-        return;
+        return 0;
     }
     if (hc_find(&kHc[2], &a) != 0) {
         lg("EHCI %s: not found on PCI", when);
@@ -214,6 +215,8 @@ void aa_ehci_log(aa_log_fn lg, const char *when)
                r[op + 1] & 0x1000 ? " (HALTED)" : "", (unsigned)r[op + 2], (unsigned)r[op + 3], ports);
             for (i = 0; i < n && i < 4; i++) {          /* PORTSC 0x1000 power, 0x10 overcurrent, 0x20 its change */
                 uint32_t v = r[op + 0x11 + i];
+                off = 1;
+                if (v & 0x1000) powered = 1;
                 if (!(v & 0x1000) || (v & 0x30))
                     lg("EHCI %s: port %u%s%s%s", when, i, v & 0x1000 ? "" : " no power (or given to OHCI)",
                        v & 0x10 ? " OVERCURRENT" : "", v & 0x20 ? " overcurrent seen" : "");
@@ -221,25 +224,29 @@ void aa_ehci_log(aa_log_fn lg, const char *when)
         }
         hc_unmap(r);
     }
-    ohci_ports_log(lg, when);
+    i = (unsigned)ohci_ports_log(lg, when);
     pci_detach((unsigned)h);
+    return off && !powered && i;
 }
 
 /* The OHCI root hub ports: power (PPS), overcurrent now (POCI) and seen since the last clear (OCIC).
  * usbPowerMonitor clears an overcurrent and powers the port again every 10 s, so OCIC is often gone by now. */
-static void ohci_ports_log(aa_log_fn lg, const char *when)
+/* 1 if both were read and no port of them has power. */
+static int ohci_ports_log(aa_log_fn lg, const char *when)
 {
     struct hc_at a;
     volatile uint32_t *r;
-    int i;
+    int i, seen = 0, powered = 0;
     for (i = 0; i < 2; i++) {
         char ports[96] = "";
         unsigned p, n, at = 0;
         if (hc_find(&kHc[i], &a) != 0 || !(r = hc_map(&a)))
             continue;
         n = r[0x48 / 4] & 0xff;          /* HcRhDescriptorA: NDP */
+        if (n >= 1 && n <= 15) seen++;
         for (p = 0; p < n && p < 4 && at < sizeof(ports); p++) {
             uint32_t v = r[0x54 / 4 + p];
+            if (v & 0x100) powered = 1;
             at += (unsigned)snprintf(ports + at, sizeof(ports) - at, " %08x%s%s%s", (unsigned)v,
                                      v & 0x100 ? "" : "(no power)", v & 0x8 ? "(OVERCURRENT)" : "",
                                      v & 0x80000 ? "(overcurrent seen)" : "");
@@ -247,6 +254,7 @@ static void ohci_ports_log(aa_log_fn lg, const char *when)
         lg("OHCI %d %s: ports%s", i, when, ports);
         hc_unmap(r);
     }
+    return seen == 2 && !powered;
 }
 
 /* Bus mastering of all three off. Then, with io-usb gone, hc_reset_all(). 0 or -1. */
@@ -479,7 +487,7 @@ int aa_iousb_start(aa_log_fn lg)
 }
 
 #else /* host tests */
-void aa_ehci_log(aa_log_fn lg, const char *when) { (void)lg; (void)when; }
+int aa_ehci_log(aa_log_fn lg, const char *when) { (void)lg; (void)when; return 0; }
 int aa_usb_power_log(aa_log_fn lg, const char *when, int only_change) { (void)lg; (void)when; (void)only_change; return 0; }
 void aa_iousb_learn(void) {}
 unsigned long long aa_iousb_cpu(int start) { (void)start; return 0; }

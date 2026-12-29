@@ -93,11 +93,10 @@ int main(void)
         zone(50.4, 30.5, 120, 1); zone(41.0, 29.0, 180, 0); zone(53.9, 27.6, 120, 1); zone(44.8, 20.5, 60, 1); /* Kyiv Istanbul (Minsk: rough) Belgrade */
         zone(40.7, -74.0, -300, 2); zone(34.0, -118.2, -480, 2); zone(35.7, 139.7, 540, 0);                 /* New York Los Angeles Tokyo */
     }
-    /* settings: no file, or anything unknown, leaves it to the phone */
+    /* settings: no file, or anything unknown, follows the sun; only "phone" leaves it to the phone */
     wall = at(2026, 12, 22, 12, 0);
-    file = 0; night_begin(a); assert(!g_night.on);
-    file = ""; night_begin(a); assert(!g_night.on);
-    file = "sun"; night_begin(a); assert(!g_night.on);
+    begin(a, 0, AAP_NIGHT_CAR); begin(a, "", AAP_NIGHT_CAR); begin(a, "sun", AAP_NIGHT_CAR);
+    file = "phone\n"; night_begin(a); assert(!g_night.on);
     night_tick(a); assert(!sent);
     begin(a, "car\n", AAP_NIGHT_CAR); begin(a, "day\n", AAP_NIGHT_DAY); assert(g_night.val == 0); begin(a, "night\n", AAP_NIGHT_NIGHT); assert(g_night.val == 1);
     wall = at(1970, 1, 1, 0, 5); file = "car"; night_begin(a); assert(!g_night.on);       /* clock not set yet */
@@ -105,6 +104,8 @@ int main(void)
     /* a day in steps of 10 s at 52 N 5 E: one change to day and one to night, one message each */
     g_night.have_pos = 1; g_night.lat = 52; g_night.lon = 5;
     wall = at(2026, 12, 22, 0, 0); begin(a, "car", AAP_NIGHT_CAR); night_send(a); assert(sent == 1 && last == 1);
+    night_tick(a); assert(sent == 2 && last == 1);          /* once more with the first picture */
+    sent = 1;
     for (s = 0; s < 86400; s += 10) {
         int before = sent;
         wall = at(2026, 12, 22, 0, 0) + s; tick += NIGHT_CHECK_US; night_tick(a);

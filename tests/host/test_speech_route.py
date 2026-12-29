@@ -7,6 +7,7 @@ plugin = (Path(__file__).resolve().parents[2] / "src/plugin/AAPlugin.cpp").read_
 routes = plugin[plugin.index("#define SPEECH_CONN_MIC"):plugin.index("/* Voice/assistant connection")]
 needs = plugin[plugin.index("static int speech_needs_tick()"):plugin.index("static void speech_voice_gate")]
 target = plugin[plugin.index("#define SPEECH_PTT_MS"):plugin.index("/* aux_thread:")]
+tries = plugin[plugin.index("#define SPEECH_TRIES"):plugin.index("enum { SP_IDLE")]
 def build(second):
     return ("""
 #include <cassert>
@@ -21,15 +22,14 @@ static void alog_val(const char*, int) {}
 static int in_flight;
 static int speech_in_flight() { return in_flight; }
 enum { SP_IDLE, SP_REQ, SP_ON, SP_REL };
-#define SPEECH_TRIES 3
-static struct { int st, conn, tries, want_conn; } g_sp;
+static struct { int st, conn, tries, want_conn; long retry_at; } g_sp;
 static int g_dra_mode, want, g_live_disp = 1;
 static unsigned long now;
 static long mono_ms() { return now; }
 static int phone() { return want; }
 static int (*g_aa_speech_want)() = phone;
 static int speech_scope() { return g_live_disp; }
-""" + routes + target + needs + """
+""" + routes + tries + target + needs + """
 int main() {
     now = 100;
     assert(speech_target() == 0);
@@ -53,6 +53,11 @@ int main() {
     /* Asian CIC: discarded at once and nothing requested; others only after the refusals */
     assert(voice_unplayable(2) == !EXPECT_VOICE && !voice_unplayable(1) && !voice_unplayable(0));
     assert(speech_needs_tick() == !!EXPECT_VOICE);
+    /* microphone refused: nothing to do until the next try, asked again well after the third, not for ever */
+    want = 1; g_sp.want_conn = 0x2e; g_sp.tries = 5; g_sp.retry_at = (long)now + 1;
+    assert(!speech_needs_tick()); ++now; assert(speech_needs_tick());
+    g_sp.tries = SPEECH_MIC_TRIES; assert(!speech_needs_tick());
+    want = 2; g_sp.want_conn = g_sp.tries = 0; g_sp.retry_at = 0;
     if (EXPECT_VOICE) {
         g_sp.want_conn = EXPECT_VOICE; g_sp.tries = 3;
         assert(voice_unplayable(2) && !speech_needs_tick());

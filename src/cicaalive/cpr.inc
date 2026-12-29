@@ -34,21 +34,45 @@ static struct {
 
 static const uint8_t cpr_uuid[16] = { 'b','m','w','-','c','i','c','-','r','g','b','-','m','b','x','1' };
 
+/* The DSP can reach the page: one physical page inside its PCI window. */
+static int cpr_page_ok(void *p, off64_t *off)
+{
+    size_t contig = 0;
+    *off = 0;
+    *(volatile uint32_t *)p = 0;                                /* the page exists from here on */
+    if (mem_offset64(p, NOFD, 4096, off, &contig) == 0 && contig >= 4096 && *off >= 0x1000 && *off + 0x1000 <= 0x60000000) return 1;
+    lg("CPR mailbox phys 0x%llx contig %u: not usable (errno %d)", (unsigned long long)*off, (unsigned)contig, errno);
+    return 0;
+}
+/* The DSP's clock task (clkpub.c) writes here every 20 ms and reads its enable word only every 16th pass: up to
+ * 320 ms of writes after we ended, into memory that is somebody else's by then (PR 215: two cores of
+ * CicHighEceUsaSecond held the DSP's words). So the page is a named object that is never unlinked: it stays ours
+ * until the CIC restarts, and the next run gets the same one. */
+#define CPR_MBX_SHM "/aap_mbx"
 static int cpr_mailbox(void)
 {
-    off64_t off = 0; size_t contig = 0; void *p;
+    off64_t off = 0; void *p = MAP_FAILED; int fd;
     if (cpr.mbx) return 0;
-    p = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_NOCACHE, MAP_PHYS | MAP_ANON | MAP_SHARED, NOFD, 0);
-    if (p == MAP_FAILED) { lg("CPR mailbox mmap errno %d", errno); return -1; }
-    if (mem_offset64(p, NOFD, 4096, &off, &contig) != 0 || contig < 4096 || off < 0x1000 || off + 0x1000 > 0x60000000) {
-        lg("CPR mailbox phys 0x%llx contig %u: not usable (errno %d)", (unsigned long long)off, (unsigned)contig, errno);
-        munmap(p, 4096); return -1;
+    fd = shm_open(CPR_MBX_SHM, O_RDWR | O_CREAT, 0600);
+    if (fd >= 0) {
+        if (ftruncate(fd, 4096) == 0) p = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_NOCACHE, MAP_SHARED, fd, 0);
+        close(fd);
+        if (p != MAP_FAILED && !cpr_page_ok(p, &off)) { munmap(p, 4096); p = MAP_FAILED; }
+    }
+    if (p == MAP_FAILED) {
+        lg("CPR mailbox: no named page (errno %d), anonymous memory", errno);
+        p = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_NOCACHE, MAP_PHYS | MAP_ANON | MAP_SHARED, NOFD, 0);
+        if (p == MAP_FAILED) { lg("CPR mailbox mmap errno %d", errno); return -1; }
+        if (!cpr_page_ok(p, &off)) { munmap(p, 4096); return -1; }
     }
     memset(p, 0, 4096);
     cpr.mbx = (volatile uint32_t *)p; cpr.bus = (uint32_t)off;
     lg("CPR mailbox 4 KiB uncached at %p, phys = bus 0x%08x", p, (unsigned)cpr.bus);
     return 0;
 }
+
+/* At our end, also from a signal handler: the DSP's clock task stops at its next look at the control. */
+static void cpr_clock_off(void) { if (cpr.mbx) cpr.mbx[0x80 / 4 + 3] = 0; }
 
 /* new stream session: host block, SEI. Buffers: the plugin's L1 surfaces. */
 /* SPS and PPS of an avcC record as 4-byte-length NALs at o (max room); returns bytes or 0.

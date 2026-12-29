@@ -101,3 +101,5 @@ them on the stick: a file that is missing goes back to its default.
 4. Unplug the stick. The report is in `AAUNINSTALL.TXT`.
 
 This removes the plugin, its settings and the certificate from the CIC.
+
+On HmiMain B0909-500-0920E the menu entry is under **External devices**: push the knob on the USB source.

@@ -1,9 +1,10 @@
 > [!NOTE]
-> **Combined build, not an official release and not tried in a car yet.** It joins
-> [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto) `release/1.1.4` (1.1.4-rc2) and
-> `main`, the fixes and the Docker build of [fcischele's fork](https://github.com/fcischele/bmw-cic-androidauto), and
-> **wireless Android Auto** with a TP-Link Archer T2UB Nano ([guide](docs/guide/wireless.md)). What came from where:
-> [CHANGELOG.md](CHANGELOG.md).
+> **Combined build `1.1.4-rc8-wifi3`, not an official release.** It joins
+> [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto) `release/1.1.4` (1.1.4-rc8) and
+> `main`, the fixes and the Docker build of [fcischele's fork](https://github.com/fcischele/bmw-cic-androidauto), parts
+> of [mjoliver's fork](https://github.com/mjoliver/bmw-cic-androidauto), and **wireless Android Auto** with a TP-Link
+> Archer T2UB Nano ([guide](docs/guide/wireless.md)). `wifi1` ran by cable in one car (E9x, HmiMain 9283417A); `wifi2`
+> and `wifi3` have only been checked on a PC. What came from where: [CHANGELOG.md](CHANGELOG.md).
 
 # AAPlugin: Android Auto for BMW CIC HIGH
 
@@ -24,9 +25,12 @@ the steering-wheel buttons.
 | **Reverse / PDC** | AA steps aside for the camera and PDC view and comes back by itself. |
 | **GPS** | The CIC's dead-reckoning position is sent to the phone (tunnels, parking garages). |
 | **Wireless** | Optional, with a TP-Link Archer T2UB Nano: [guide](docs/guide/wireless.md). |
-| **Day/Night** | Android Auto's theme: from the car, from the phone, or fixed. |
+| **Day/Night** | Android Auto's theme: from the car (default), from the phone, or fixed. |
+| **Settings** | A page on the CIC: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons. |
+| **Now playing** | The track title on the plugin page. |
+| **Held buttons** | Hold **MENU** for the BMW main menu; hold the voice button, while on a BMW screen, to return to AA. |
 | **Autoconnect** | Optional: AA starts by itself when the phone is plugged in. |
-| **Language** | The plugin page follows the CIC language (EN, ES, DE, FR, IT, NL, PT, PL). |
+| **Language** | English, Spanish, Italian, German or French. **Auto** follows the CIC, and uses English for any other CIC language. |
 | **Recovery** | Broken sessions reconnect by themselves; USB and DSP hangs are recovered without a CIC restart. |
 
 Phone calls go through the car's Bluetooth (HFP), as usual.
@@ -56,6 +60,7 @@ Legend: ✅ confirmed in a car with Android Auto · 🟢 supported, waiting for 
 | B1107-501-1123Q Build 41 (Rev 71363) | C1A | | 🟢 |
 | B1107-501-1123I Build 23 | C1A | | 🟢 |
 | B1107-501-1123O Build 38 | C1A | | 🟢 |
+| B1107-501-1123G Build 21 | C1A | | 🟢 |
 | B1107-501-1123C Build 15 | C1A, Japan | | 🟢 |
 | B1103-500-1049A Build 44 | C16A | | 🟢 |
 | B1009-500-1023AJ Build 100 | | | 🟢 |
