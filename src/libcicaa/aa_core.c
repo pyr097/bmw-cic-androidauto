@@ -32,7 +32,7 @@
 #include "aa_gcm_fast.h"
 #include "aa_night.h"
 
-enum { CH_CONTROL = 0, CH_INPUT = 1, CH_SENSOR = 2, CH_VIDEO = 3 };
+enum { CH_CONTROL = 0, CH_INPUT = 1, CH_SENSOR = 2, CH_VIDEO = 3, CH_MEDIA_STATUS = 8 };
 enum { F_FIRST = 1, F_LAST = 2, F_COMPLETE = 3, F_CONTROL = 4, F_ENC = 8 };
 enum { M_VER_REQ = 1, M_VER_RESP = 2, M_SSL = 3, M_AUTH = 4, M_SD_REQ = 5, M_SD_RESP = 6,
        M_CH_OPEN_REQ = 7, M_CH_OPEN_RESP = 8, M_PING_REQ = 0x0b, M_PING_RESP = 0x0c,
@@ -512,6 +512,50 @@ void cicaa_voice_drop(int on)
     g_voice_drop = on != 0;
     if (g_mic_lg) g_mic_lg("voice: %s", on ? "no connection for it, FABNavi copy discarded" : "discard off");
 }
+/* ---- MediaPlaybackStatusService ("Now Playing", channel 8; idea and format from mjoliver's fork) ----
+ * 0x8003 metadata: field 1 song, field 2 artist. The plugin reads "artist - song" with cicaa_media(). */
+static pthread_mutex_t g_media_mu = PTHREAD_MUTEX_INITIALIZER;
+static char g_media_line[160];
+static void media_line_set(const char *artist, const char *song)
+{
+    pthread_mutex_lock(&g_media_mu);
+    if (artist[0] && song[0]) snprintf(g_media_line, sizeof g_media_line, "%s - %s", artist, song);
+    else snprintf(g_media_line, sizeof g_media_line, "%s", song[0] ? song : artist);
+    pthread_mutex_unlock(&g_media_mu);
+}
+int cicaa_media(char *out, unsigned cap)
+{
+    int len;
+    if (!out || !cap) return 0;
+    pthread_mutex_lock(&g_media_mu);
+    snprintf(out, cap, "%s", g_media_line);
+    pthread_mutex_unlock(&g_media_mu);
+    len = (int)strlen(out);
+    return len;
+}
+/* The string fields 1 and 2 of a metadata message; anything malformed ends the walk. */
+static void media_metadata(const unsigned char *b, size_t n, char *song, size_t songcap, char *artist, size_t artcap)
+{
+    size_t o = 0;
+    song[0] = artist[0] = 0;
+    while (o < n) {
+        unsigned long key = 0, len = 0;
+        unsigned shift;
+        unsigned char c;
+        for (shift = 0;; shift += 7) { if (o >= n || shift > 28) return; c = b[o++]; key |= (unsigned long)(c & 0x7f) << shift; if (!(c & 0x80)) break; }
+        if ((key & 7u) == 0) { do { if (o >= n) return; } while (b[o++] & 0x80); continue; }
+        if ((key & 7u) != 2) return;
+        for (shift = 0;; shift += 7) { if (o >= n || shift > 28) return; c = b[o++]; len |= (unsigned long)(c & 0x7f) << shift; if (!(c & 0x80)) break; }
+        if (len > n - o) return;
+        if ((key >> 3) == 1 || (key >> 3) == 2) {
+            char *d = (key >> 3) == 1 ? song : artist;
+            size_t cap = (key >> 3) == 1 ? songcap : artcap, k = len < cap - 1 ? len : cap - 1;
+            while (k && k < len && (b[o + k] & 0xc0) == 0x80) --k;      /* not inside a UTF-8 character */
+            memcpy(d, b + o, k); d[k] = 0;
+        }
+        o += len;
+    }
+}
 static void pb_s32(pb_t *p, int f, int v)          /* int32 varint, negative = 10 bytes */
 {
     unsigned long lo = (unsigned long)v; int i;
@@ -687,6 +731,11 @@ static int send_sd_response(aa_t *a)
     /* v57b: no touchscreen_config -> AA uses rotary (non-touch) UI. */
     pb_u(&ch, 1, CH_INPUT); pb_msg(&ch, 4, &sub); pb_msg(&sd, 1, &ch);
     audio_discovery(&sd);
+    media_line_set("", "");
+    if (access(AAP_NOWPLAYING_OFF, F_OK)) {      /* channel 8: media playback status (Service field 9, empty) */
+        memset(&ch, 0, sizeof ch); memset(&sub, 0, sizeof sub);
+        pb_u(&ch, 1, CH_MEDIA_STATUS); pb_msg(&ch, 9, &sub); pb_msg(&sd, 1, &ch);
+    }
     pb_str(&sd, 2, "CIC");            /* head_unit_name */
     pb_str(&sd, 3, "BMW CIC");        /* car_model */
     pb_str(&sd, 4, "2010");           /* car_year */
@@ -734,6 +783,7 @@ static void vack_init(aa_t *a)
     int fps = 25, v;
     FILE *f = fopen(VACK_MAXFPS_FILE, "r");
     if (f) { if (fscanf(f, "%d", &v) == 1 && (v == 0 || (v >= 5 && v <= 60))) fps = v; fclose(f); }
+    if (!access(AAP_FPS30_ON, F_OK)) fps = 30;      /* Settings page */
     g_vack_period = fps ? (1000000u + fps / 2) / fps : 0;
     g_vack_due = g_vack_since = 0;
     g_vack_pend = g_vack_held = g_vack_forced = g_vack_sent = g_vack_busy = 0;
@@ -1047,6 +1097,15 @@ static int dispatch(aa_t *a, int *stage, char *summary, size_t sn)
     }
     if (ch >= 4 && ch <= 6) return audio_dispatch(a,ch,id,b,n);
     if (ch == 7) return microphone_dispatch(a,id,b,n);
+    if (ch == CH_MEDIA_STATUS) {
+        if (id == 0x8003) {
+            char song[80], artist[64];
+            media_metadata(b, n, song, sizeof song, artist, sizeof artist);
+            media_line_set(artist, song);
+            a->lg("AA media metadata received (%u bytes)", (unsigned)n);
+        }
+        return 0;
+    }
     if (ch == CH_SENSOR && id == SENSOR_START_REQ) {
         pb_u(&r, 1, 0);
         send_msg(a, CH_SENSOR, 0, SENSOR_START_RESP, r.b, r.n);

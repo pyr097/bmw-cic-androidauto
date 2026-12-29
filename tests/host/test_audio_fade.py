@@ -16,7 +16,10 @@ code = r"""
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include "aa_aring.h"
+#define AAP_BOOST_LVL "boost.lvl"
 #define RATE 48000u
 #define PF 504u
 #define RING_FRAMES (ARING_CH / 4u)
@@ -38,6 +41,7 @@ int main(void) {
     for (unsigned i = 0; i < frames * 4u; i += 4) {
         d[i] = 0x10; d[i + 1] = 0x27; d[i + 2] = 0x10; d[i + 3] = 0x27;   /* 10000 */
     }
+    rs_init();
     F.target = ms_fr(60); F.burst = F.band = F.over = 0;
     g_ring->active[0] = 1; g_ring->codec0 = 1; g_ring->gen[0] = g_gen = 1;
     g_ring->wpos[0] = frames * 4u; g_rpos = 0; F.primed = 0;

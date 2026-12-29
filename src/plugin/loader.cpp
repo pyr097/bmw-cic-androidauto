@@ -146,6 +146,18 @@ static void* aap_create(bmw::IDispatcher& dispatcher, const char* name,
     install<ACTION_NIGHT_FIRST + 1>(app);
     install<ACTION_NIGHT_FIRST + 2>(app);
     install<ACTION_NIGHT_FIRST + 3>(app);
+    install<ACTION_BOOST>(app);
+    install<ACTION_FPS>(app);
+    install<ACTION_WIRELESS>(app);
+    install<ACTION_NOWPLAYING>(app);
+    install<ACTION_HOLDVOICE>(app);
+    install<ACTION_HOLDMENU>(app);
+    install<ACTION_LANG_FIRST>(app);
+    install<ACTION_LANG_FIRST + 1>(app);
+    install<ACTION_LANG_FIRST + 2>(app);
+    install<ACTION_LANG_FIRST + 3>(app);
+    install<ACTION_LANG_FIRST + 4>(app);
+    install<ACTION_LANG_FIRST + 5>(app);
     g_app = app; g_quit = 0;
     g_hmi_tid = pthread_self();
     g_pu = capture_pu();

@@ -564,6 +564,8 @@ done
 # aawifi sees the switch go by itself; switching on needs no restart either.
 if [ -f "$USB/aawifi.off" ] || [ -f "$USB/AAWIFI.OFF" ]; then
  if [ -f "$DIR/aawifi.on" ]; then rm -f "$DIR/aawifi.on" && echo "SWITCH_OFF aawifi.on"; else echo "SWITCH_SAME aawifi off"; fi
+elif [ -f "$DIR/aawifi.useroff" ]; then
+ echo "SWITCH_SAME aawifi off (Settings page)"
 elif [ -f "$DIR/aawifi" ] && [ ! -f "$DIR/aawifi.on" ]; then
  : > "$DIR/aawifi.on" && echo "SWITCH_ON aawifi.on" || echo "WARNING SWITCH_FAILED aawifi.on"
 fi

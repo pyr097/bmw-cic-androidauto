@@ -9,6 +9,8 @@ start = src.index("#define VACK_MAX ")
 end = src.index("/* v47: force", start)
 rx = src.index("    {\n        unsigned long long now = mono_us();", end)
 code = r"""
+#include <unistd.h>
+#define AAP_FPS30_ON "fps30.on"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

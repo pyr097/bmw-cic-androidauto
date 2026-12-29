@@ -18,9 +18,10 @@ from build import version  # noqa: E402
 
 
 def main():
+    full = '--full' in sys.argv[1:]   # also deletes the logs instead of copying them to the stick
     ver = version()
     out = ROOT / 'builds'
-    usb = out / 'uninstall'
+    usb = out / ('uninstall-full' if full else 'uninstall')
     if usb.exists():
         shutil.rmtree(usb)
     mark = usb / 'AAPUNINST'
@@ -30,9 +31,9 @@ def main():
         shutil.copyfile(helper, mark / 'dspload')
     else:
         print('note: builds/build/dspload missing, fallback reboot helper not included')
-    script = (ROOT / 'installer/uninstall_scr.plain.sh').read_text().replace('@VERSION@', ver)
+    script = (ROOT / 'installer/uninstall_scr.plain.sh').read_text().replace('@VERSION@', ver).replace('@DELETE_LOGS@', '1' if full else '0')
     (usb / 'copie_scr.sh').write_bytes(transform(script.replace('\r\n', '\n').encode()))
-    rel = out / f'AAPlugin-Uninstaller-{ver}.zip'
+    rel = out / f"AAPlugin-{'Full-' if full else ''}Uninstaller-{ver}.zip"
     with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(usb.rglob('*')):
             if f.is_file():

@@ -4,7 +4,7 @@
  * the plugin's buttons (aaaudio.on, autoconnect.on). */
 #ifndef AAP_PATHS_H
 #define AAP_PATHS_H
-#define AAP_VERSION   "1.1.4-rc2-wifi1"
+#define AAP_VERSION   "1.1.4-rc2-wifi2"
 #define AAP_DIR       "/mnt/hbdebug/aap"            /* HDD: binaries + certificate (installer) */
 #define AAP_HD_ON   AAP_DIR "/hd.on" /* installed after a verified C1A or C13 HD patch */
 #define AAP_SD_ONLY "/dev/shmem/aap.sd-only" /* retry SD on next connection until reboot */
@@ -71,4 +71,12 @@ enum { AAP_NIGHT_CAR = 0, AAP_NIGHT_PHONE = 1, AAP_NIGHT_DAY = 2, AAP_NIGHT_NIGH
 #define AAP_GPS_TXT   AAP_DIR "/gps.txt"            /* "off": do not send the CIC position to the phone */
 /* Written by the Day/Night page: "car", "day" or "night". No file: the phone decides. */
 #define AAP_DAYNIGHT_TXT AAP_DIR "/daynight.txt"
+/* Written by the Settings page; the installer keeps them. No file = the default. */
+#define AAP_LANG_TXT       AAP_DIR "/lang.txt"          /* "en" "es" "it" "de" "fr"; no file: the CIC's */
+#define AAP_BOOST_LVL      AAP_DIR "/boost.lvl"         /* "1" +4.5 dB, "2" +9 dB; no file: off */
+#define AAP_FPS30_ON       AAP_DIR "/fps30.on"          /* 30 frames/s; no file: 25 (or maxfps.txt) */
+#define AAP_WIFI_USEROFF   AAP_DIR "/aawifi.useroff"    /* wireless switched off in the car */
+#define AAP_NOWPLAYING_OFF AAP_DIR "/nowplaying.off"
+#define AAP_HOLDVOICE_OFF  AAP_DIR "/holdvoice.off"
+#define AAP_HOLDMENU_OFF   AAP_DIR "/holdmenu.off"
 #endif

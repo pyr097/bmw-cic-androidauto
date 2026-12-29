@@ -227,6 +227,13 @@ static volatile int g_opt_page = 0;
  * HMI show list are done (park_tick), not from the "Stopping..." message that comes before them. Car 2026-12-21 (beter):
  * after the phone's Exit the HMI stayed half drawn, MENU then no longer entered AA. */
 static volatile int g_main_pending = 0;
+/* held buttons (Settings page): the voice button brings a hidden AA back, MENU leaves AA */
+#define VOICE_HOLD_MS 1000UL
+#define MENU_HOLD_MS  650UL
+enum { OPT_PAGE_CIC_MENU = 2 };
+static volatile unsigned long g_voice_down_ms = 0, g_menu_down_ms = 0;
+static volatile int g_resume_want = 0, g_menu_left = 0;     /* g_menu_left: this press already left AA */
+static void menu_hold_leave();
 static int g_parked = 0;                 /* AA hidden, decoder running (park_tick) */
 static volatile int g_boot_ready;         /* boot gate: the CIC has finished loading */
 static volatile int g_boot_calm;          /* the same for a manual Connect, which needs less calm */
@@ -901,6 +908,15 @@ static void aa_page_open(bmw::PluginApp* app) {
  * DSP session and the decoder keep running, so coming back is immediate (no IBA start, no new DSP session, no IDR). */
 /* g_park_want: defined above (key_dispatch hides AA at once) */
 /* (g_parked, g_park_drop: above cam_tick) */
+static int app_front(int app);
+/* OPTION: the plugin page. A held MENU: the same (so the empty AA page is not left behind), then the CIC main menu. */
+static void opt_page_open(bmw::PluginApp* app) {
+    const int mode = g_opt_page;
+    g_opt_page = 0; g_main_ms = mono_ms();
+    alog("plugin page (AA hidden)");
+    app->triggerEvent(EVENT_MAIN);
+    if (mode == 2) alog_val("  CIC main menu, rc", app_front(15 /* CIC_APP_MAINMENU */));
+}
 static void park_tick(bmw::PluginApp* app) {
     if (g_park_drop) { g_park_drop = 0; g_parked = 0; g_park_want = 0; unlink(AAP_PARK_FLAG); return; }
     if (g_main_pending) {
@@ -910,7 +926,7 @@ static void park_tick(bmw::PluginApp* app) {
         }
     }
     if (g_opt_page && g_parked && !g_live_disp) {        /* already hidden when OPTION came */
-        g_opt_page = 0; g_main_ms = mono_ms(); alog("plugin page (AA hidden)"); app->triggerEvent(EVENT_MAIN);
+        opt_page_open(app);
     }
     if (g_park_want == g_parked || !g_iba_mgr) return;
     if (g_park_want) {
@@ -918,7 +934,7 @@ static void park_tick(bmw::PluginApp* app) {
         int fd = open(AAP_PARK_FLAG, O_WRONLY | O_CREAT | O_TRUNC, 0666); if (fd >= 0) close(fd);
         menu_restore();
         g_parked = 1; g_live_disp = 0; alog("fast switch: AA hidden, decoder keeps running");
-        if (g_opt_page) { g_opt_page = 0; g_main_ms = mono_ms(); alog("KEY option: plugin page"); app->triggerEvent(EVENT_MAIN); }
+        if (g_opt_page) opt_page_open(app);
     } else {
         unlink(AAP_PARK_FLAG);
         menu_hide_for_video();
@@ -1546,7 +1562,18 @@ static bool connect_aa(bmw::PluginApp*, int);
 /* Ignition from HmiMain (car_state_install): 1 on, 0 off, -1 not known (then nothing is held back). */
 static volatile int g_clamp = -1, g_clamp_read = 0;
 static void clamp_read();
+/* HMI thread: a held voice button -> the hidden AA comes back. */
+static void resume_hidden_aa() {
+    g_resume_want = 0;
+    if (!g_app || !g_aa_polling || g_live_disp || g_cam_view) return;
+    alog("voice button held -> AA back");
+    g_live_user = 1; g_focus_left = 0; g_opt_page = 0;
+    app_front(6 /* CIC_APP_MULTIMEDIA, the plugin's */);     /* from the main menu, navigation, radio... */
+    if (g_parked) { g_park_want = 0; auto_request(0); }      /* park_tick shows it and opens its page */
+    else connect_aa(g_app, 0);
+}
 static void aux_tick() {
+    if (g_resume_want) resume_hidden_aa();
     if (g_auto_unmark) { g_auto_unmark = 0; auto_clear_marks(); }   /* before a new start sets its own mark */
     if (g_clamp_read) { g_clamp_read = 0; g_step = "ignition"; clamp_read(); }
     g_step = "connect";
@@ -1763,7 +1790,17 @@ static void* aux_thread(void*) {
         if (!d && shown_once) reclaim_armed = 1;
         if (!g_aa_polling) shown_once = reclaim_armed = 0;
         if (want || !d || !g_aa_polling) g_ptt_at = 0;
-        iba_queue((g_aux_job_connect || g_auto_unmark || speech_needs_tick() || dsess_dirty() || g_dsess_reclaim) ? TASK_AUX : 0);
+        {   /* held buttons */
+            const unsigned long t_now = (unsigned long)mono_ms();
+            const unsigned long md = g_menu_down_ms;
+            if (md && !g_menu_left && t_now - md >= MENU_HOLD_MS) menu_hold_leave();
+            const unsigned long vd = g_voice_down_ms;
+            if (vd) {
+                if (d || !g_aa_polling || g_cam_view) g_voice_down_ms = 0;
+                else if (t_now - vd >= VOICE_HOLD_MS) { g_voice_down_ms = 0; g_resume_want = 1; }
+            }
+        }
+        iba_queue((g_aux_job_connect || g_auto_unmark || speech_needs_tick() || dsess_dirty() || g_dsess_reclaim || g_resume_want) ? TASK_AUX : 0);
         watch.poll((unsigned)mono_ms());
         wifi.poll((unsigned)mono_ms());
         job_watch();
@@ -2025,6 +2062,26 @@ static int live_video_ready() {
 }
 /* Only show milestones. The technical messages stay in the logs. */
 static const char* volatile g_status_key = "";
+typedef int (*fn_media)(char*, unsigned);
+static fn_media g_aa_media = 0;
+static char g_media_shown[220];        /* "Now Playing: artist - title" while it replaces the status */
+static void show_step(bmw::PluginApp* app, const char* key);
+/* The status line: the song while AA runs with a picture (Settings page: Now Playing), else the startup step. */
+static void show_status(bmw::PluginApp* app, const char* step, bool picture) {
+    char med[160];
+    if (picture && g_aa_media && !file_exists(AAP_NOWPLAYING_OFF) && g_aa_media(med, sizeof med) > 0) {
+        char line[220]; unsigned n = put_str(line, 0, tr("Now Playing"));
+        n = put_str(line, n, ": "); n = put_str(line, n, med); line[n] = 0;
+        if (!str_eq(g_media_shown, line)) {
+            for (unsigned i = 0; i <= n; ++i) g_media_shown[i] = line[i];
+            g_status_key = "";
+            ui(app, MODEL_STATUS, line);
+        }
+        return;
+    }
+    if (g_media_shown[0]) { g_media_shown[0] = 0; g_status_key = ""; }
+    show_step(app, step);
+}
 static void show_step(bmw::PluginApp* app, const char* key) {
     if (str_eq(g_status_key, key)) return;
     g_status_key = key;
@@ -2081,7 +2138,7 @@ static void aa_poll_body() {
         snap(g_aa_status(), st, sizeof st);
         if (!picture && (!patch_ok || (live_req && !g_live_disp && !auto_busy_control())))
             show_step(app, "Unable to show AA");
-        else show_step(app, startup_step(st, picture, live_req && dsess_want(), g_live_disp || (g_dra_mode && media_confirmed())));
+        else show_status(app, startup_step(st, picture, live_req && dsess_want(), g_live_disp || (g_dra_mode && media_confirmed())), picture);
         int proj = g_aa_proj ? g_aa_proj() : 1;
         if (g_cam_resume && !live_req && !g_live_disp && !g_l1_shown) {
             g_cam_resume = 0; g_live_user = 1; g_focus_left = 0; alog("camera guard: AA display started again");
@@ -2130,6 +2187,7 @@ static void aa_poll_body() {
     if (!g_recover_n) g_recover_hidden = 0;
     auto_end(picture);
     snap(g_aa_status(), st, sizeof st);
+    g_media_shown[0] = 0;
     show_step(app, g_user_off ? "AA disconnected" : g_recover_n ? "Reconnecting phone" :
                    str_eq(st, "No phone") ? "Check the phone cable" :
                    str_eq(st, "Session ended") ? "AA disconnected" : "Unable to start AA");
@@ -2193,6 +2251,7 @@ static bool connect_aa(bmw::PluginApp* app, int automatic) {
         g_aa_mic_conn = (fn_vint)dlsym(h, "cicaa_mic_connection");
         if (g_aa_mic_conn) g_aa_mic_conn(0);
         g_aa_lost = (fn_int)dlsym(h, "cicaa_lost");
+        g_aa_media = (fn_media)dlsym(h, "cicaa_media");                  /* optional: Now Playing */
         if (!(g_aa_start && g_aa_busy && g_aa_status && g_aa_result)) { g_aa_start = 0; show_step(app, "Unable to start AA"); return true; }
     }
     if (g_logs) mkdir(AAP_LOGDIR, 0755);
@@ -2212,6 +2271,96 @@ static int night_mode() {
     if (f >= 0) { if (read(f, &c, 1) != 1) c = 0; close(f); }
     return AAP_NIGHT_MODE(c);
 }
+/* ---- Settings page (hmiState 30) and Language page (31). Choices are files the installer keeps. ---- */
+static const int kLangs[6] = {-1, AAP_EN, AAP_ES, AAP_IT, AAP_DE, AAP_FR};
+static const char* const kLangCode[6] = {0, "en", "es", "it", "de", "fr"};
+static const char* const kLangName[6] = {"Auto", "English", "Espa\xc3\xb1ol", "Italiano", "Deutsch", "Fran\xc3\xa7" "ais"};
+static int lang_choice() {                     /* index into kLangs, 0 = Auto */
+    char c[2] = {0, 0};
+    int f = open(AAP_LANG_TXT, O_RDONLY);
+    if (f >= 0) { if (read(f, c, 2) != 2) c[0] = 0; close(f); }
+    for (int i = 1; i < 6; ++i) if (c[0] == kLangCode[i][0] && c[1] == kLangCode[i][1]) return i;
+    return 0;
+}
+/* The chosen language; Auto: the CIC's when it is one of the five offered, else English. */
+static void apply_language() {
+    int i = lang_choice(), l = AAP_EN;
+    if (i) l = kLangs[i];
+    else if (g_lang_raw) {
+        int cic = aap_lang_from_cic(g_lang_raw);
+        if (cic == AAP_ES || cic == AAP_IT || cic == AAP_DE || cic == AAP_FR) l = cic;
+    }
+#ifdef AAP_TEXT_SIZE
+    if (l != AAP_EN && !aap_load_texts()) { alog("Translations unavailable, using English"); l = AAP_EN; }
+#endif
+    g_lang = l;
+}
+static void set_flag(const char* path, bool on) {
+    if (on) put_file(path, "1\n"); else unlink(path);
+}
+static int boost_level() {
+    char c = 0;
+    int f = open(AAP_BOOST_LVL, O_RDONLY);
+    if (f >= 0) { if (read(f, &c, 1) != 1) c = 0; close(f); }
+    return c == '1' ? 1 : c == '2' ? 2 : 0;
+}
+static int g_reconnect_hint = 0;       /* a change of this session applies at the next Connect */
+static void settings_page(bmw::PluginApp* app) {
+    static const char* const kBoost[3] = {0, "+4.5 dB", "+9 dB"};
+    static const char* const kToggle[5] = {"30 fps", "Wireless", "Now Playing", "Hold voice: back to AA", "Hold MENU: BMW menu"};
+    int lang = lang_choice(), boost = boost_level();
+    char label[96]; unsigned n;
+    ui(app, MODEL_BTN_SETTINGS, "Settings");
+    n = put_str(label, 0, tr("Language")); n = put_str(label, n, ": "); n = put_str(label, n, lang ? kLangName[lang] : tr("Auto"));
+    label[n] = 0; ui(app, MODEL_BTN_LANG, label);
+    n = put_str(label, 0, tr("Volume boost")); n = put_str(label, n, ": "); n = put_str(label, n, boost ? kBoost[boost] : tr("Off"));
+    label[n] = 0; ui(app, MODEL_BTN_BOOST, label);
+    for (int i = 0; i < 5; ++i) ui(app, MODEL_TEXT_FPS + i, kToggle[i]);
+    for (int i = 0; i < 6; ++i) ui(app, MODEL_LANG_TEXT + i, kLangName[i]);
+    if (!g_aa_polling) g_reconnect_hint = 0;
+    ui(app, MODEL_HINT, g_reconnect_hint ? "Reconnect to apply" : "");
+    UiGuard g;
+    app->updateModel(MODEL_FPS_ON, file_exists(AAP_FPS30_ON) != 0);
+    app->updateModel(MODEL_FPS_ON + 1, file_exists(AAP_AAWIFI_ON) != 0);
+    app->updateModel(MODEL_FPS_ON + 2, !file_exists(AAP_NOWPLAYING_OFF));
+    app->updateModel(MODEL_FPS_ON + 3, !file_exists(AAP_HOLDVOICE_OFF));
+    app->updateModel(MODEL_FPS_ON + 4, !file_exists(AAP_HOLDMENU_OFF));
+    for (int i = 0; i < 6; ++i) app->updateModel(MODEL_LANG_ON + i, i == lang);
+}
+static bool onSetting(void* obj, unsigned id) {
+    bmw::PluginApp* app = static_cast<bmw::PluginApp*>(obj);
+    bool later = false;                 /* applies at the next Connect */
+    if (id == ACTION_BOOST) {
+        int b = (boost_level() + 1) % 3;
+        if (b) put_file(AAP_BOOST_LVL, b == 1 ? "1\n" : "2\n"); else unlink(AAP_BOOST_LVL);
+        alog_val("Settings: volume boost", b); later = true;
+    } else if (id == ACTION_FPS) {
+        set_flag(AAP_FPS30_ON, !file_exists(AAP_FPS30_ON));
+        alog_val("Settings: 30 fps", file_exists(AAP_FPS30_ON) != 0); later = true;
+    } else if (id == ACTION_WIRELESS) {
+        bool on = !file_exists(AAP_AAWIFI_ON);
+        set_flag(AAP_AAWIFI_ON, on); set_flag(AAP_WIFI_USEROFF, !on);
+        alog_val("Settings: wireless", on);
+    } else if (id == ACTION_NOWPLAYING) {
+        bool on = file_exists(AAP_NOWPLAYING_OFF) != 0;
+        set_flag(AAP_NOWPLAYING_OFF, !on); alog_val("Settings: now playing", on);
+        if (on) later = true; else g_media_shown[0] = 0;
+    } else if (id == ACTION_HOLDVOICE) {
+        set_flag(AAP_HOLDVOICE_OFF, !file_exists(AAP_HOLDVOICE_OFF));
+        alog_val("Settings: hold voice", !file_exists(AAP_HOLDVOICE_OFF));
+    } else if (id == ACTION_HOLDMENU) {
+        set_flag(AAP_HOLDMENU_OFF, !file_exists(AAP_HOLDMENU_OFF));
+        alog_val("Settings: hold MENU", !file_exists(AAP_HOLDMENU_OFF));
+    } else if (id >= ACTION_LANG_FIRST && id < ACTION_LANG_FIRST + 6) {
+        int i = (int)id - ACTION_LANG_FIRST;
+        if (i) { char t[4] = {kLangCode[i][0], kLangCode[i][1], '\n', 0}; put_file(AAP_LANG_TXT, t); }
+        else unlink(AAP_LANG_TXT);
+        apply_language(); alog_val("Settings: language choice", i);
+    } else return false;
+    if (later && g_aa_polling) g_reconnect_hint = 1;
+    status_line(app);
+    return true;
+}
 static void status_line(bmw::PluginApp* app) {
     g_dra_mode = file_exists(AAP_AAUDIO_ON);
     g_iba_keep_audio = 0;               /* IBA C4 always released: AA media plays on the music DSP */
@@ -2226,6 +2375,7 @@ static void status_line(bmw::PluginApp* app) {
     char label[96]; unsigned n = put_str(label, 0, tr("Day/Night"));
     n = put_str(label, n, ": "); n = put_str(label, n, tr(kNight[night])); label[n] = 0;
     ui(app, MODEL_NIGHT_TEXT, label);
+    settings_page(app);
     {   /* Disconnect only while AA is connected. RHMI component property 3 = visible. */
         UiGuard g;
         app->updateModel(MODEL_AUDIO_ON, g_dra_mode != 0);
@@ -2235,7 +2385,7 @@ static void status_line(bmw::PluginApp* app) {
         bmw::Parcel visible(g_aa_polling != 0);
         app->setProperty(BTN_DISCONNECT, 3, visible);
     }
-    ui(app, MODEL_STATUS, g_status_key);
+    ui(app, MODEL_STATUS, g_media_shown[0] ? g_media_shown : g_status_key);
 }
 static void language_activate(bmw::PluginApp* app);
 static bool onPageFocus(void* obj, const KeyMap&) {
@@ -2266,7 +2416,7 @@ static bool onSwitchAudio(void* obj, const bmw::Parcel& p) {
 /* One of the four choices of the Day/Night page. The night sensor is only announced at service discovery and
  * "Auto (phone)" is a session without it: a change from or to that one ends a running session (like AA Audio),
  * the others apply at once. */
-static bool onNight(void* obj, const bmw::Parcel& p, int mode) {
+static bool onNight(void* obj, const bmw::Parcel&, int mode) {
     static const char* const kText[4] = {"car\n", 0, "day\n", "night\n"};
     int old = night_mode();
     if (mode != old) {
@@ -2277,7 +2427,10 @@ static bool onNight(void* obj, const bmw::Parcel& p, int mode) {
     }
     status_line(static_cast<bmw::PluginApp*>(obj));
     if (mode == old) return true;
-    if (mode == AAP_NIGHT_PHONE || old == AAP_NIGHT_PHONE) return onDisconnect(obj, p);
+    if (mode == AAP_NIGHT_PHONE || old == AAP_NIGHT_PHONE) {   /* the sensor is announced at service discovery */
+        if (g_aa_polling) { g_reconnect_hint = 1; status_line(static_cast<bmw::PluginApp*>(obj)); }
+        return true;
+    }
     if (g_aa_busy && g_aa_busy() && g_aa_input) g_aa_input(CICAA_IN_NIGHT, mode, 0);
     return true;
 }
@@ -2378,11 +2531,9 @@ static bool onLanguage(void* obj, const bmw::Parcel& parcel) {
     if ((int)v != g_lang_raw) {
         g_lang_raw = (int)v;
         alog_val("CIC language (mmi.language)", (int)v);
-        int l = aap_lang_from_cic((int)v);
-#ifdef AAP_TEXT_SIZE
-        if (l != AAP_EN && !aap_load_texts()) alog("Translations unavailable, using English");
-#endif
-        if (l != g_lang) { g_lang = l; if (obj) status_line(static_cast<bmw::PluginApp*>(obj)); }
+        int old = g_lang;
+        apply_language();
+        if (g_lang != old && obj) status_line(static_cast<bmw::PluginApp*>(obj));
     }
     return true;
 }
@@ -2543,9 +2694,20 @@ static bool ptt_resolve(const unsigned short* code, unsigned base, unsigned& val
     }
     return found;
 }
+/* Holding the voice button brings a hidden AA back (Settings page). The press itself stays BMW's: the CIC's handler
+ * runs as always, the hook only reads the value afterwards; aux_thread sees a press older than VOICE_HOLD_MS. */
 static int ptt_hook(void* self, void* msg) {
-    if (((unsigned char*)msg)[8] != 12 || !g_live_disp || !g_aa_input || !g_aa_busy || !g_aa_busy())
-        return ((MsgHandler)g_ptt_orig)(self, msg);
+    if (((unsigned char*)msg)[8] != 12 || !g_live_disp || !g_aa_input || !g_aa_busy || !g_aa_busy()) {
+        const bool status = ((unsigned char*)msg)[8] == 12;
+        int rc = ((MsgHandler)g_ptt_orig)(self, msg);
+        if (status && rc) {
+            int v = *(const int*)((const char*)self + (g_ptt_orig == 0x088a72bcUL ? 0x1b4 : 124));
+            if (v != 1) g_voice_down_ms = 0;
+            else if (!g_voice_down_ms && g_aa_polling && !g_live_disp && !g_cam_view && !file_exists(AAP_HOLDVOICE_OFF))
+                g_voice_down_ms = (unsigned long)mono_ms() | 1UL;
+        }
+        return rc;
+    }
     ((PttValid)g_ptt_valid)(self, 0);
     char* value = (char*)self + (g_ptt_orig == 0x088a72bcUL ? 0x1b4 : 124);
     if (!((PttDecode)g_ptt_dec)(msg, value, 3)) return 0;
@@ -2592,6 +2754,15 @@ typedef int (*HkKeyFn)(void*, unsigned, int, int, int*);
 static unsigned long g_tk_orig = 0, * g_tk_slot = 0, g_tk_get_appmgr = 0, g_tk_appmgr_vptr = 0;
 static int g_tk_appmgr_ok = 0, g_home_held = 0, g_menu_swallowed = 0, g_opt_held = 0;
 static unsigned g_ui_key_held = 0;       /* held: 1 NAV, 2 MEDIA, 4 TEL */
+/* Holding MENU inside AA leaves for the BMW main menu, AA keeps running (Settings page). With it on, AA Home is
+ * sent when a short press is released; with it off, MENU down / up go to the phone as before. */
+static void menu_hold_leave() {
+    if (g_menu_left || !g_live_disp || g_cam_view) return;
+    g_menu_left = 1;
+    g_live_user = 0; g_focus_left = 0; g_opt_page = OPT_PAGE_CIC_MENU; g_park_want = 1;
+    alog("KEY menu held -> BMW main menu (AA hidden, keeps running)");
+    auto_request(0);                          /* park_tick hides now, without waiting for the poll thread */
+}
 static int tui_code_ptr(unsigned long a) {
 #ifdef __SH__
     if (a & 1UL) return 0;
@@ -2607,7 +2778,7 @@ static void tui_keys_release(const char* why) {
     if (g_ui_key_held & 1u) aa_key(AA_KEY_NAVIGATION, 0);
     if (g_ui_key_held & 2u) aa_key(AA_KEY_MEDIA, 0);
     if (g_ui_key_held & 4u) aa_key(AA_KEY_CALL, 0);
-    g_menu_swallowed = 0; g_opt_held = 0; g_ui_key_held = 0;
+    g_menu_swallowed = 0; g_menu_down_ms = 0; g_menu_left = 0; g_opt_held = 0; g_ui_key_held = 0;
 }
 static int hk_key_hook(void* self, unsigned key, int pressed, int is_long, int* steps) {
     unsigned k = key & 0xffffu;
@@ -2615,9 +2786,15 @@ static int hk_key_hook(void* self, unsigned key, int pressed, int is_long, int* 
     if (k == CIC_KEY_MENU && pressed && g_cam_view && !g_cam_menu) { g_cam_menu = 1; alog("KEY menu during the camera / PDC view"); }
     if (k == CIC_KEY_MENU && g_tk_appmgr_ok) {
         if (pressed) {
+            if (g_menu_down_ms) {                        /* the same press again (long-press notice) */
+                if (is_long) menu_hold_leave();
+                return 1;
+            }
             if (active) {
                 g_menu_swallowed = 1;
-                if (!g_home_held) {
+                if (!g_home_held && !file_exists(AAP_HOLDMENU_OFF)) {
+                    g_menu_left = 0; g_menu_down_ms = (unsigned long)mono_ms() | 1UL;
+                } else if (!g_home_held) {
                     int rc = aa_key(AA_KEY_HOME, 1);
                     if (rc == 0) { g_home_held = 1; alog("KEY menu -> AA Home down"); } else alog_val("KEY menu down not taken, rc", rc);
                 }
@@ -2625,8 +2802,18 @@ static int hk_key_hook(void* self, unsigned key, int pressed, int is_long, int* 
             }
         } else if (g_home_held || g_menu_swallowed) {
             int was = g_home_held;
-            g_home_held = 0; g_menu_swallowed = 0;
+            unsigned long down = g_menu_down_ms;
+            g_home_held = 0; g_menu_swallowed = 0; g_menu_down_ms = 0;
             if (was) alog_val("KEY menu -> AA Home up, rc", aa_key(AA_KEY_HOME, 0));
+            else if (down && !g_menu_left) {
+                if ((unsigned long)mono_ms() - down >= MENU_HOLD_MS) menu_hold_leave();
+                else if (active) {
+                    int rc = aa_key(AA_KEY_HOME, 1);
+                    if (rc == 0) aa_key(AA_KEY_HOME, 0);
+                    alog_val("KEY menu tap -> AA Home, rc", rc);
+                }
+            }
+            g_menu_left = 0;
             return 1;
         }
     } else if (k == CIC_KEY_OPTION) {
@@ -3036,6 +3223,8 @@ static void map_handlers_init(bmw::PluginApp* app, const KeyHandler& keys, const
         { KeyHandler vis = {app, &onVisible}; m2(app, AA_SCREEN, AA_EVENT_VISIBLE, vis); }
         m2(app, PAGE_MAIN, 1, page);          /* page opened -> fresh status line */
         m2(app, PAGE_MAIN_FIRST, 1, page);
+        static const unsigned kSettings[] = {30, 41, 31, 51};   /* Settings / Language page, should the CIC open there */
+        for (int i = 0; i < 4; ++i) m2(app, kSettings[i], 1, page);
         return;
     }
     alog("no addHandlerWithMap (2010 framework): parcel handlers");
@@ -3044,6 +3233,8 @@ static void map_handlers_init(bmw::PluginApp* app, const KeyHandler& keys, const
     add2(app, AA_SCREEN, 1, &onLegacyFocus);
     add2(app, PAGE_MAIN, 1, &onPageParcel);
     add2(app, PAGE_MAIN_FIRST, 1, &onPageParcel);
+    add2(app, 30, 1, &onPageParcel); add2(app, 41, 1, &onPageParcel);
+    add2(app, 31, 1, &onPageParcel); add2(app, 51, 1, &onPageParcel);
 }
 
 /* E90 C13 (B1009) iDrive keys. Its HmiMain has no CTerminalUIApp, so the terminalUI key
@@ -3084,6 +3275,7 @@ static void hmi_start(bmw::PluginApp* app) {
     put_file(AAP_LOADED, AAP_VERSION "\n");   /* always, logging or not: the installer reads it (MOST connector id) */
     g_logs = file_exists(AAP_LOGS_ON); aal1_logs = g_logs;
     logs_cap();
+    apply_language();
     KeyHandler keys = {app, &onKeys}, focus = {app, &onFocus}, page = {app, &onPageFocus};
     map_handlers_init(app, keys, focus, page);
     tui_hook_install();                                  /* E90 C13 only */
@@ -3126,7 +3318,7 @@ static bool hmi_action(unsigned id, void* app, const bmw::Parcel& p) {
     case ACTION_AUTO: return onAuto(app, p);
     case ACTION_NIGHT_FIRST: case ACTION_NIGHT_FIRST + 1: case ACTION_NIGHT_FIRST + 2: case ACTION_NIGHT_FIRST + 3:
         return onNight(app, p, (int)id - ACTION_NIGHT_FIRST);
-    default: return false;
+    default: return onSetting(app, id);
     }
 }
 /* The loader's retry thread: the HDD was not there at create. One job at a time, on the executor of the ProcUnit the

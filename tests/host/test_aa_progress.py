@@ -9,15 +9,23 @@ xml = ET.parse(plugin / "AAPlugin.xml")
 controls = xml.findall(".//radiobutton")
 assert [(c.get("action"), c.get("model"), c.get("textModel")) for c in controls] == [
     ("189", "246", "243"), ("204", "247", "244"), ("191", "248", "245"),
-    ("197", "232", "250"), ("198", "233", "251"), ("199", "234", "252"), ("200", "235", "253")]
-for i in range(4):     # the choice first, then back to the main page
+    ("197", "232", "250"), ("198", "233", "251"), ("199", "234", "252"), ("200", "235", "253"),
+    ("103", "165", "153"), ("104", "166", "154"), ("105", "167", "155"), ("106", "168", "156"), ("107", "169", "157")] + [
+    (str(122 + k), str(170 + k), str(159 + k)) for k in range(6)]
+for i in range(4):     # the choice first, then back to the Settings page
     steps = list(xml.find(f".//combinedAction[@id='{197 + i}']/actions"))
-    assert [(s.tag, s.get("target")) for s in steps] == [("raAction", None), ("hmiAction", "10")]
+    assert [(s.tag, s.get("target")) for s in steps] == [("raAction", None), ("hmiAction", "30")]
     assert steps[0].get("id") == str(192 + i)
 page = xml.find(".//hmiState[@id='20']")
 assert [c.get("text") for c in page.iter("radiobutton")] == ["Auto (car)", "Auto (phone)", "Day", "Night"]
 assert xml.find(".//hmiAction[@id='196']").get("target") == "20"
-assert xml.find(".//hmiState[@id='10']//button[@action='196']").get("model") == "249"
+assert xml.find(".//hmiState[@id='30']//button[@action='196']").get("model") == "249"
+assert xml.find(".//hmiState[@id='10']//button[@action='100']").get("model") == "150"
+assert xml.find(".//hmiAction[@id='100']").get("target") == "30"
+assert xml.find(".//hmiAction[@id='108']").get("target") == "31"
+for k in range(6):     # language: the choice, then back to Settings
+    steps = list(xml.find(f".//combinedAction[@id='{122 + k}']/actions"))
+    assert [(s.get("id"), s.get("target")) for s in steps] == [(str(110 + k), None), (str(116 + k), "30")]
 ids = [e.get("id") for tag in ("actions", "models", "hmiStates", "events") for e in xml.find(f".//{tag}").iter()
        if e.get("id") and e.tag != "property"]
 assert len(ids) == len(set(ids))
@@ -25,6 +33,13 @@ for c in controls:
     assert xml.find(f".//raBoolModel[@id='{c.get('model')}']") is not None
     assert xml.find(f".//raDataModel[@id='{c.get('textModel')}']") is not None
 assert xml.find(".//label").get("model") == "186"
+# every raAction of the page has a handler installed by the loader
+import re
+header = (plugin / "aap_app.h").read_text(encoding="utf-8")
+names = {m[0]: int(m[1]) for m in re.findall(r"\b(ACTION_\w+) = (\d+)", header)}
+installed = {names[n] + int(k or 0) for n, k in re.findall(r"install<(ACTION_\w+)(?: \+ (\d+))?>", (plugin / "loader.cpp").read_text())}
+# 211 is the AA page's keys (map_handlers_init)
+assert {int(e.get("id")) for e in xml.iter("raAction") if e.get("id")} - {211} == installed
 src = (plugin / "AAPlugin.cpp").read_text(encoding="utf-8")
 code = """
 #include <cassert>

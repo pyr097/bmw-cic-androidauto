@@ -13,28 +13,72 @@
       <combinedAction id="197" sync="TRUE">
         <actions>
           <raAction id="192" />
-          <hmiAction id="205" target="10" />
+          <hmiAction id="205" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="198" sync="TRUE">
         <actions>
           <raAction id="193" />
-          <hmiAction id="207" target="10" />
+          <hmiAction id="207" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="199" sync="TRUE">
         <actions>
           <raAction id="194" />
-          <hmiAction id="208" target="10" />
+          <hmiAction id="208" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="200" sync="TRUE">
         <actions>
           <raAction id="195" />
-          <hmiAction id="209" target="10" />
+          <hmiAction id="209" target="30" />
         </actions>
       </combinedAction>
       <hmiAction id="196" target="20" />
+      <hmiAction id="100" target="30" />
+      <hmiAction id="108" target="31" />
+      <raAction id="102" />
+      <raAction id="103" />
+      <raAction id="104" />
+      <raAction id="105" />
+      <raAction id="106" />
+      <raAction id="107" />
+      <combinedAction id="122" sync="TRUE">
+        <actions>
+          <raAction id="110" />
+          <hmiAction id="116" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="123" sync="TRUE">
+        <actions>
+          <raAction id="111" />
+          <hmiAction id="117" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="124" sync="TRUE">
+        <actions>
+          <raAction id="112" />
+          <hmiAction id="118" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="125" sync="TRUE">
+        <actions>
+          <raAction id="113" />
+          <hmiAction id="119" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="126" sync="TRUE">
+        <actions>
+          <raAction id="114" />
+          <hmiAction id="120" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="127" sync="TRUE">
+        <actions>
+          <raAction id="115" />
+          <hmiAction id="121" target="30" />
+        </actions>
+      </combinedAction>
     </actions>
     <models>
       <raBoolModel id="246" value="FALSE" />
@@ -55,6 +99,32 @@
       <raDataModel id="251" />
       <raDataModel id="252" />
       <raDataModel id="253" />
+      <raDataModel id="150" />
+      <raDataModel id="151" />
+      <raDataModel id="152" />
+      <raDataModel id="153" />
+      <raDataModel id="154" />
+      <raDataModel id="155" />
+      <raDataModel id="156" />
+      <raDataModel id="157" />
+      <raDataModel id="158" />
+      <raDataModel id="159" />
+      <raDataModel id="160" />
+      <raDataModel id="161" />
+      <raDataModel id="162" />
+      <raDataModel id="163" />
+      <raDataModel id="164" />
+      <raBoolModel id="165" value="FALSE" />
+      <raBoolModel id="166" value="FALSE" />
+      <raBoolModel id="167" value="FALSE" />
+      <raBoolModel id="168" value="FALSE" />
+      <raBoolModel id="169" value="FALSE" />
+      <raBoolModel id="170" value="FALSE" />
+      <raBoolModel id="171" value="FALSE" />
+      <raBoolModel id="172" value="FALSE" />
+      <raBoolModel id="173" value="FALSE" />
+      <raBoolModel id="174" value="FALSE" />
+      <raBoolModel id="175" value="FALSE" />
       <raDataRequestModel id="230" modelType="vehicle.location" />
       <raDataRequestModel id="231" modelType="mmi.language" />
     </models>
@@ -66,7 +136,7 @@
           <radiobutton id="16" action="189" text="AA Audio" model="246" textModel="243" />
           <radiobutton id="14" action="204" text="Logging" model="247" textModel="244" />
           <radiobutton id="17" action="191" text="Autoconnect" model="248" textModel="245" />
-          <button id="18" action="196" text="Day/Night" model="249" />
+          <button id="18" action="100" text="Settings" model="150" />
           <label id="13" text="" model="186" />
         </components>
       </hmiState>
@@ -76,6 +146,29 @@
           <radiobutton id="22" action="198" text="Auto (phone)" model="233" textModel="251" />
           <radiobutton id="23" action="199" text="Day" model="234" textModel="252" />
           <radiobutton id="24" action="200" text="Night" model="235" textModel="253" />
+        </components>
+      </hmiState>
+      <hmiState id="30" text="Android Auto">
+        <components>
+          <button id="41" action="108" text="Language" model="151" />
+          <button id="42" action="196" text="Day/Night" model="249" />
+          <button id="43" action="102" text="Volume boost" model="152" />
+          <radiobutton id="44" action="103" text="30 fps" model="165" textModel="153" />
+          <radiobutton id="45" action="104" text="Wireless" model="166" textModel="154" />
+          <radiobutton id="46" action="105" text="Now Playing" model="167" textModel="155" />
+          <radiobutton id="47" action="106" text="Hold voice: back to AA" model="168" textModel="156" />
+          <radiobutton id="48" action="107" text="Hold MENU: BMW menu" model="169" textModel="157" />
+          <label id="49" text="" model="158" />
+        </components>
+      </hmiState>
+      <hmiState id="31" text="Android Auto">
+        <components>
+          <radiobutton id="51" action="122" text="Auto" model="170" textModel="159" />
+          <radiobutton id="52" action="123" text="English" model="171" textModel="160" />
+          <radiobutton id="53" action="124" text="Espanol" model="172" textModel="161" />
+          <radiobutton id="54" action="125" text="Italiano" model="173" textModel="162" />
+          <radiobutton id="55" action="126" text="Deutsch" model="174" textModel="163" />
+          <radiobutton id="56" action="127" text="Francais" model="175" textModel="164" />
         </components>
       </hmiState>
       <terminalUI id="210" action="211" text="Auto">

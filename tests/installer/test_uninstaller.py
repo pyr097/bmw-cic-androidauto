@@ -70,4 +70,13 @@ for fail in ("copy", "short"):
         assert [p.relative_to(hdd).as_posix() for p in sorted(hdd.rglob("*"))] == ["logs", "logs/b.log"]
         assert (hdd/"logs/b.log").read_text() == "second"
         assert "HDD_REMOVED" in run(base, "fs/usb0") and not hdd.exists()   # next try, stick fine
+with tempfile.TemporaryDirectory() as tmp:   # full uninstaller: nothing copied, nothing left
+    base = Path(tmp)
+    tree(base, "fs/usb0")
+    src = src.replace("@DELETE_LOGS@", "1")
+    log = run(base, "fs/usb0", "copy")
+    assert "FULL_UNINSTALL" in log and "HDD_REMOVED " in log and "LOG_" not in log, log
+    assert not (base/"mnt/hbdebug/aap").exists() and not (base/"fs/usb0/AALOGS").exists()
+    assert not (base/"mnt/EFS_RO/Hmi/data/ro/Plugins/AAP").exists()
+    assert (base/"mnt/hbdebug/other").exists() and (base/"reboots").read_text() == "reboot\n"
 print("PASS uninstaller: mount points, no rmdir, logs kept until copied, repeat")

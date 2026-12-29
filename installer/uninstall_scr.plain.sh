@@ -3,7 +3,8 @@
 # installer (/fs/usb0/copie_scr.sh, encoded; plug the stick in after the CIC
 # has fully started). Only acts when the stick has the AAPUNINST folder.
 #
-#  1. Copies AAPlugin logs from the CIC to the stick (AALOGS/).
+#  1. Copies AAPlugin logs from the CIC to the stick (AALOGS/). The full
+#     uninstaller (--full) skips this: the logs go with the HDD folder.
 #  2. Removes the plugin from flash  /mnt/EFS_RO/Hmi/data/ro/Plugins/AAP
 #     and from any alt HmiMain       /mnt/hbuser/*/ro/Plugins/AAP
 #  3. Removes the HDD folder         /mnt/hbdebug/aap (libs, DSP image, keys, settings)
@@ -52,7 +53,10 @@ elif [ -f "$MARK/dspload" ]; then cp "$MARK/dspload" "$V" && chmod 755 "$V"; fi
 
 # ---- 1. logs ---- (a failed or short copy stays on the CIC)
 KEEP=0
-if [ -d "$DIR/logs" ]; then
+DELETE_LOGS=@DELETE_LOGS@   # 1 = full uninstaller: logs are deleted, not copied
+if [ "$DELETE_LOGS" = 1 ]; then
+ echo "FULL_UNINSTALL: logs are deleted, not copied"
+elif [ -d "$DIR/logs" ]; then
  [ -d "$USB/AALOGS" ] || mkdir "$USB/AALOGS"   # no mkdir -p on every CIC
  for F in "$DIR"/logs/*; do
   [ -f "$F" ] || continue

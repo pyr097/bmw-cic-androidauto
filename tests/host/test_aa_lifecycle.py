@@ -124,6 +124,8 @@ static bool str_eq(const char* a,const char* b) { return !strcmp(a,b); }
 static const char* waiting_text() { return ""; }
 static const char* startup_step(const char*,bool,bool,bool) { return ""; }
 static void show_step(bmw::PluginApp*,const char*) {}
+static void show_status(bmw::PluginApp*,const char*,bool) {}
+static char g_media_shown[220];
 static void status_line(bmw::PluginApp*) {}
 static void keymap_load() {}
 static unsigned long aal1_flips() { return 0; }

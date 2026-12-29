@@ -5,6 +5,9 @@ import tempfile
 
 plugin = Path(__file__).resolve().parents[2]/"src/plugin"
 s = (plugin/"AAPlugin.cpp").read_text()
+section = s[s.index("#define AA_USB_NODE"):s.index("static volatile int g_ptt_state")]
+start = section.index("/* HMI thread: a held voice button")
+section = section[:start] + section[section.index("static void aux_tick() {", start):]
 code = r"""
 #include <cassert>
 #include <cstring>
@@ -36,12 +39,14 @@ static void alog(const char*){}
 static void alog_val(const char*,int){}
 static void speech_apply(){}
 static void dsess_apply(){}
+/* a held voice button: covered by test_held_keys.py */
+static volatile int g_resume_want; static void resume_hidden_aa(){g_resume_want=0;}
 #define iba_queue(job) ((void)0)
 static int idle(){return pressure ? 1 : now/2;}
 static int watch(int arm){if(arm==1)++watch_calls;return arm?token:0;}
 static void* dlopen(const char*,int){return &app;}
 static void* dlsym(void*,const char* n){if(!strcmp(n,"cicaa_wireless"))return 0;return !strcmp(n,"cicaa_watch")?(void*)watch:(void*)idle;}
-""" + s[s.index("#define AA_USB_NODE"):s.index("static volatile int g_ptt_state")] + r"""
+""" + section + r"""
 static bool connect_aa(bmw::PluginApp*,int automatic){assert(automatic);++run;g_aa_polling=1;return true;}
 static int clamp_reads; static void clamp_read(){++clamp_reads;}
 int main(){
