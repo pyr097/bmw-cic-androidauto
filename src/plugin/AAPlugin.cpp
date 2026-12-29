@@ -2341,24 +2341,23 @@ static int night_mode() {
     return AAP_NIGHT_MODE(c);
 }
 /* ---- Settings page (hmiState 30) and Language page (31). Choices are files the installer keeps. ---- */
-static const int kLangs[6] = {-1, AAP_EN, AAP_ES, AAP_IT, AAP_DE, AAP_FR};
-static const char* const kLangCode[6] = {0, "en", "es", "it", "de", "fr"};
-static const char* const kLangName[6] = {"Auto", "English", "Espa\xc3\xb1ol", "Italiano", "Deutsch", "Fran\xc3\xa7" "ais"};
+enum { LANG_CHOICES = 10 };                   /* Auto + every column of aap_i18n.h */
+static const int kLangs[LANG_CHOICES] = {-1, AAP_EN, AAP_ES, AAP_IT, AAP_DE, AAP_FR, AAP_NL, AAP_PT, AAP_PL, AAP_RU};
+static const char* const kLangCode[LANG_CHOICES] = {0, "en", "es", "it", "de", "fr", "nl", "pt", "pl", "ru"};
+static const char* const kLangName[LANG_CHOICES] = {"Auto", "English", "Espa\xc3\xb1ol", "Italiano", "Deutsch",
+    "Fran\xc3\xa7" "ais", "Nederlands", "Portugu\xc3\xaas", "Polski", "\xd0\xa0\xd1\x83\xd1\x81\xd1\x81\xd0\xba\xd0\xb8\xd0\xb9"};
 static int lang_choice() {                     /* index into kLangs, 0 = Auto */
     char c[2] = {0, 0};
     int f = open(AAP_LANG_TXT, O_RDONLY);
     if (f >= 0) { if (read(f, c, 2) != 2) c[0] = 0; close(f); }
-    for (int i = 1; i < 6; ++i) if (c[0] == kLangCode[i][0] && c[1] == kLangCode[i][1]) return i;
+    for (int i = 1; i < LANG_CHOICES; ++i) if (c[0] == kLangCode[i][0] && c[1] == kLangCode[i][1]) return i;
     return 0;
 }
-/* The chosen language; Auto: the CIC's when it is one of the five offered, else English. */
+/* The chosen language; Auto: the CIC's when there is a translation for it, else English. */
 static void apply_language() {
     int i = lang_choice(), l = AAP_EN;
     if (i) l = kLangs[i];
-    else if (g_lang_raw) {
-        int cic = aap_lang_from_cic(g_lang_raw);
-        if (cic == AAP_ES || cic == AAP_IT || cic == AAP_DE || cic == AAP_FR) l = cic;
-    }
+    else if (g_lang_raw) l = aap_lang_from_cic(g_lang_raw);
 #ifdef AAP_TEXT_SIZE
     if (l != AAP_EN && !aap_load_texts()) { alog("Translations unavailable, using English"); l = AAP_EN; }
 #endif
@@ -2385,7 +2384,7 @@ static void settings_page(bmw::PluginApp* app) {
     n = put_str(label, 0, tr("Volume boost")); n = put_str(label, n, ": "); n = put_str(label, n, boost ? kBoost[boost] : tr("Off"));
     label[n] = 0; ui(app, MODEL_BTN_BOOST, label);
     for (int i = 0; i < 5; ++i) ui(app, MODEL_TEXT_FPS + i, kToggle[i]);
-    for (int i = 0; i < 6; ++i) ui(app, MODEL_LANG_TEXT + i, kLangName[i]);
+    for (int i = 0; i < LANG_CHOICES; ++i) ui(app, MODEL_LANG_TEXT + i, kLangName[i]);
     if (!g_aa_polling) g_reconnect_hint = 0;
     ui(app, MODEL_HINT, g_reconnect_hint ? "Reconnect to apply" : "");
     UiGuard g;
@@ -2394,7 +2393,7 @@ static void settings_page(bmw::PluginApp* app) {
     app->updateModel(MODEL_FPS_ON + 2, !file_exists(AAP_NOWPLAYING_OFF));
     app->updateModel(MODEL_FPS_ON + 3, !file_exists(AAP_HOLDVOICE_OFF));
     app->updateModel(MODEL_FPS_ON + 4, !file_exists(AAP_HOLDMENU_OFF));
-    for (int i = 0; i < 6; ++i) app->updateModel(MODEL_LANG_ON + i, i == lang);
+    for (int i = 0; i < LANG_CHOICES; ++i) app->updateModel(MODEL_LANG_ON + i, i == lang);
 }
 static bool onSetting(void* obj, unsigned id) {
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(obj);
@@ -2420,7 +2419,7 @@ static bool onSetting(void* obj, unsigned id) {
     } else if (id == ACTION_HOLDMENU) {
         set_flag(AAP_HOLDMENU_OFF, !file_exists(AAP_HOLDMENU_OFF));
         alog_val("Settings: hold MENU", !file_exists(AAP_HOLDMENU_OFF));
-    } else if (id >= ACTION_LANG_FIRST && id < ACTION_LANG_FIRST + 6) {
+    } else if (id >= ACTION_LANG_FIRST && id < ACTION_LANG_FIRST + LANG_CHOICES) {
         int i = (int)id - ACTION_LANG_FIRST;
         if (i) { char t[4] = {kLangCode[i][0], kLangCode[i][1], '\n', 0}; put_file(AAP_LANG_TXT, t); }
         else unlink(AAP_LANG_TXT);

@@ -1,162 +1,128 @@
-> [!NOTE]
-> **Combined build `1.1.4-rc8-wifi3`, not an official release.** It joins
-> [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto) `release/1.1.4` (1.1.4-rc8) and
-> `main`, the fixes and the Docker build of [fcischele's fork](https://github.com/fcischele/bmw-cic-androidauto), parts
-> of [mjoliver's fork](https://github.com/mjoliver/bmw-cic-androidauto), and **wireless Android Auto** with a TP-Link
-> Archer T2UB Nano ([guide](docs/guide/wireless.md)). `wifi1` ran by cable in one car (E9x, HmiMain 9283417A); `wifi2`
-> and `wifi3` have only been checked on a PC. What came from where: [CHANGELOG.md](CHANGELOG.md).
-
 # AAPlugin: Android Auto for BMW CIC HIGH
 
-Native plugin that runs **Android Auto**, by cable or over Wi-Fi, on the screen of a BMW with a **CIC HIGH**
-head unit (SH4, QNX 6.3.2). No extra hardware, no screen replacement: it uses the CIC's own
-video DSP (TI DM642) to decode the picture, the car's audio path, the iDrive controller and
-the steering-wheel buttons.
+Android Auto, **by cable or Wi-Fi**, on the factory screen of a BMW with a **CIC HIGH** head unit. No new screen and no
+extra box: it is a plugin that runs on the CIC itself and works with the iDrive controller, the steering-wheel buttons,
+the speakers and the car's microphone.
+
+This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto), version
+`1.1.4-rc8-wifi4`. It is not an official release.
+
+> [!WARNING]
+> **Use at your own risk.** Keep an uninstaller stick at hand.
+
+## Who made what
+
+| Who | What this fork has from them |
+|---|---|
+| [josemalm32](https://github.com/josemalm32/bmw-cic-androidauto) | The original project: AAPlugin itself, up to 1.1.4-rc8 |
+| [dertechnikfrea (mclovin)](https://github.com/dertechnikfrea) | The prebuilt Wi-Fi package (1.1.3 based) that wireless support and the reused video decoder come from. Also microphone, voice and autoconnect work in the original |
+| [fcischele](https://github.com/fcischele/bmw-cic-androidauto) | Stability fixes, Docker build, emulator, tests, project layout |
+| [mjoliver](https://github.com/mjoliver/bmw-cic-androidauto) | The better AA Audio resampler |
+| [wdijahah and bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) | Video decoder base, display route, many CIC techniques, and the base of `aawifi` |
+| [Wozzify](https://github.com/Wozzify/EWESB-Coder-Cic) | EWESB Coder, for coding the CIC over USB |
+
+Many more people contributed code, translations and car tests: see [CREDITS.md](CREDITS.md).
+
+## What is different in this fork
+
+Compared with the official 1.1.4-rc8:
+
+**Added**
+- **Wireless Android Auto** with a TP-Link Archer T2UB Nano ([guide](docs/guide/wireless.md))
+- **Settings page** on the CIC: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons
+- **Language choice:** Auto (follows the CIC), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian
+- **Now playing:** the track title on the plugin page
+- **Hold MENU** for the BMW main menu; **hold the voice button** to return to Android Auto
+- **Better sound** with AA Audio, and music returns sooner after a voice prompt
+- **Full uninstaller** that also deletes the logs
+
+**More robust**
+- A stopped music writer is restarted
+- Another USB device no longer hides the phone
+- Autoconnect does not stay off silently
+- The uninstaller keeps any log it could not copy
+
+**Behind the official version**
+- The noise fix for the bottom edge while scrolling needs a decoder built with TI's tools. Builds that reuse an older
+  decoder do not have it (see [Building](#building)).
+
+Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## What you get
 
 | | |
 |---|---|
-| **Video** | H.264 decoded on the CIC's DSP by our own decoder, straight to the display layer. **720p** on every supported DSP image, 25 fps with flow control. |
-| **Audio** | AA music, navigation and assistant through the car speakers. **BT Audio** (default: music over the car's Bluetooth) or **AA Audio** (music with Android Auto, on the CIC's music DSP). |
-| **Microphone** | Car microphone streamed to the phone: Google Assistant, voice search, replies. |
-| **iDrive** | Rotary, push, 4 directions, BACK. **MENU** → AA Home, **NAV** → Maps, **MEDIA** → media, **TEL** → phone, **OPTION** → plugin page (AA keeps running). |
-| **Steering wheel** | Voice button starts the Assistant; skip keys and F-series scroll wheel change tracks. |
-| **Reverse / PDC** | AA steps aside for the camera and PDC view and comes back by itself. |
-| **GPS** | The CIC's dead-reckoning position is sent to the phone (tunnels, parking garages). |
-| **Wireless** | Optional, with a TP-Link Archer T2UB Nano: [guide](docs/guide/wireless.md). |
-| **Day/Night** | Android Auto's theme: from the car (default), from the phone, or fixed. |
-| **Settings** | A page on the CIC: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons. |
-| **Now playing** | The track title on the plugin page. |
-| **Held buttons** | Hold **MENU** for the BMW main menu; hold the voice button, while on a BMW screen, to return to AA. |
-| **Autoconnect** | Optional: AA starts by itself when the phone is plugged in. |
-| **Language** | English, Spanish, Italian, German or French. **Auto** follows the CIC, and uses English for any other CIC language. |
-| **Recovery** | Broken sessions reconnect by themselves; USB and DSP hangs are recovered without a CIC restart. |
+| **Video** | H.264 decoded by the CIC's own DSP, 720p, 25 fps (30 optional) |
+| **Audio** | Music, navigation and Assistant through the car speakers |
+| **Microphone** | Google Assistant, voice search and replies |
+| **Controls** | iDrive rotary and buttons, steering-wheel voice and skip keys |
+| **Car** | Steps aside for reverse camera and PDC, sends the car's GPS position, day and night theme |
+| **Convenience** | Autoconnect, automatic recovery of broken sessions |
 
-Phone calls go through the car's Bluetooth (HFP), as usual.
+Phone calls use the car's Bluetooth, as usual.
 
 ## Compatibility
 
 **CIC HIGH only.** NBT, NBT EVO, CIC MID and CCC are not supported.
 
-The plugin needs two things to match your car: the **HmiMain build** (the CIC's HMI
-software) and the **DSP image**. The installer checks the DSP image and stops, putting the
-previous files back, if it is unknown. The plugin checks HmiMain when it runs: if it is unknown,
-the page says `Different HmiMain: not compatible` and Android Auto does not start.
+The official project has been confirmed on these.
 
-Legend: ✅ confirmed in a car with Android Auto · 🟢 supported, waiting for a first AA report · 🧪 experimental
+| CIC software | Cars confirmed by the official project |
+|---|---|
+| 9283417A (B1107-501-1123L) | E81, E82, E90, E91, E92, E93 |
+| B1107-501-1121A | E60, E61, E70, E71 |
+| B1107-501-1123S | F07, F25, F30 |
+| B1107-501-1123B | F10, F11 |
+| B1103-500-1048A, B1009-500-1019C, B1003-500-0947B | E9x LCI |
 
-### HmiMain builds
+More CIC versions are supported. [Find your CIC version](docs/guide/cic-version.md).
 
-| HmiMain build | CIC software | Confirmed in | Status |
-|---|---|---|---|
-| B1107-501-1123L Build 32 (9283417A) | C1A | E81, E82, E90, E91, E92 (incl. Japan), E93 | ✅ |
-| B1107-501-1121A Build 11 | C1A | E60, E61, E70, E71 | ✅ |
-| B1107-501-1123S Build 46 (Rev 76617) | C1A | F07, F25, F30 | ✅ |
-| B1107-501-1123B Build 14 | C1A | F10, F11 | ✅ |
-| B1103-500-1048A Build 43 | C16A | E9x LCI | ✅ |
-| B1009-500-1019C Build 91 | C13 | E90 LCI | ✅ |
-| B1003-500-0947B Build 51 | C10 | E90 LCI | ✅ |
-| B1107-501-1123Q Build 41 (Rev 71363) | C1A | | 🟢 |
-| B1107-501-1123I Build 23 | C1A | | 🟢 |
-| B1107-501-1123O Build 38 | C1A | | 🟢 |
-| B1107-501-1123G Build 21 | C1A | | 🟢 |
-| B1107-501-1123C Build 15 | C1A, Japan | | 🟢 |
-| B1103-500-1049A Build 44 | C16A | | 🟢 |
-| B1009-500-1023AJ Build 100 | | | 🟢 |
-| B1009-500-1023B Build 103 | | | 🟢 |
-| B1009-500-1023BJ Build 106 | | | 🟢 |
-| B1009-500-1023C Build 107 | | | 🟢 |
-| B1203-490-1135A Build 68 | China | | 🟢 |
-| B1203-490-1143A Build 72 | E89 China | | 🟢 |
-| B1203-490-1215A Build 105 | F-series China | | 🟢 |
-| L5 B1107-501-1121A | Rolls-Royce | | 🟢 |
-| L5 B1203-490-1207A Build 77 | Rolls-Royce China | | 🟢 |
-| B0909-500-0920E Build 84 | 2009 | | 🧪 |
+## Install
 
-Which one do you have? See [Finding your CIC version](docs/guide/cic-version.md).
-Your build is not listed? See [Adding support for your car](docs/guide/new-car.md).
+This repository has the source only. [Build the zips](#building) first.
 
-### DSP images
+1. Extract `AAPlugin-<version>.zip` to the root of an empty FAT32 USB stick.
+2. Start the car and wait until the CIC has **fully started**.
+3. Plug in the stick and wait until the CIC restarts by itself.
+4. Unplug the stick, plug in your phone, and open **Multimedia → Android Auto**.
 
-| DSP image (bytes) | Found on | Video | Status |
-|---|---|---|---|
-| 2363004 | C1A | 720p | ✅ |
-| 2356132 | C13 | 720p | ✅ |
-| 2362340 | 1023C | 720p | 🟢 |
-| 2362232 | 1023B | 720p | 🟢 |
-| 2026684 | C10 0947B, 0920E | 720p | ✅ |
+The CIC must have `REMOTE_HMI` coded as `aktiv`. Details: [installation guide](docs/guide/install.md).
 
-The original DSP image in flash is never modified: the patched copy is built **in the car**
-from your own image and swapped in RAM only. Every CIC restart starts from the original.
+**Remove it** with one of these sticks:
 
-## Installation
+| Zip | Logs |
+|---|---|
+| `AAPlugin-Uninstaller-<version>.zip` | Copied to the stick |
+| `AAPlugin-Full-Uninstaller-<version>.zip` | **Deleted** |
 
-1. Copy the content of `AAPlugin-<version>.zip` ([Releases](../../releases)) to a FAT32 USB stick.
-2. Start the car, wait until the CIC has **fully started**, then plug in the stick.
-3. Wait until the CIC restarts by itself, unplug the stick and plug in your phone.
+## Building
 
-**➡ [Step-by-step guide with pictures](docs/guide/install.md)**: read it the first time. It also
-covers what the car needs, the certificate, updating and uninstalling.
+You need QNX Momentics 6.3.x and Python 3.8+. The video decoder runs on a separate chip, so choose one:
+
+- **Full build:** also install TI C6000 tools 7.4.24 and Git for Windows, and set `C6X_ROOT`.
+- **Without TI's tools:** set `PREBUILT_DSP_ZIP` to an existing installer zip, and its decoder is reused.
+
+In Windows PowerShell:
+
+```powershell
+$env:C6X_ROOT = "C:\c6000_7.4.24"
+python tools\build\build.py
+python tools\build\build_uninstaller.py
+python tools\build\build_uninstaller.py --full
+```
+
+The zips are written to `builds\`. More: [building from source](docs/guide/building.md).
 
 ## Guides
 
-| | |
-|---|---|
-| [Installation](docs/guide/install.md) | Install, update, uninstall |
-| [Finding your CIC version](docs/guide/cic-version.md) | Is my car supported? |
-| [Using Android Auto](docs/guide/usage.md) | Plugin page, buttons, music source |
-| [Wireless Android Auto](docs/guide/wireless.md) | The TP-Link stick, pairing, what to check |
-| [Troubleshooting](docs/guide/troubleshooting.md) | Error messages, reporting a problem |
-| [Optional settings](docs/guide/settings.md) | Picture, GPS, keys, right-hand drive |
-| [Adding support for your car](docs/guide/new-car.md) | HmiMain build or DSP image not listed |
-| [Building from source](docs/guide/building.md) | Tools, build, tests |
-| [Trying a build without a car](docs/guide/emulator.md) | Emulator with a fake phone |
-
-Internals for developers: [docs/](docs/README.md). Contributing and security: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
-
-## Layout
-
-```
-src/plugin/        HMI plugin: flash loader (loader.cpp) + libaahmi.so (UI, keys, display, audio routing, profiles)
-src/libcicaa/      Android Auto protocol: USB/AOA, TLS, channels
-src/cicaalive/     feeds the DSP: video pacing, L1 display, AAC clock
-src/c64avc/        H.264 decoder for the DM642 (CAVLC + CABAC)
-src/aadsp/         AA Audio on the CIC's music DSP
-src/dspload/       DSP image patch, link and reboot
-src/cpldspload/    current DSP loader from the CarPlay port
-src/common/        shared paths and logging
-installer/         installer and uninstaller scripts
-patches/           mbed TLS and libavc patches
-tools/build/       build scripts and the open SH4 toolchain wrapper
-tools/dev/         developer utilities (HmiMain profiles, DSP disassembly, helpers)
-tools/emu/         emulator and fake phone
-tests/             host, installer and decoder tests
-docs/guide/        user guides
-docs/dev/          developer documentation
-docs/notes/        research and historical notes
-scripts/           local USB and emulator helpers
-extras/            legacy release payloads, not part of the current build
-```
-
-## Credits
-
-* [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) (CarPlay port): DSP decoder base,
-  L1 display route, camera guard, iDrive and scroll-wheel keys, USB recovery, HmiMain
-  profiles and DSP images.
-* [EWESB Coder](https://github.com/Wozzify/EWESB-Coder-Cic) by Wozzify: CIC coding over USB.
-* Everyone who contributed code, translations, profiles, logs and car tests: see
-  [CREDITS.md](CREDITS.md).
+[Using Android Auto](docs/guide/usage.md) · [Wireless](docs/guide/wireless.md) ·
+[Troubleshooting](docs/guide/troubleshooting.md) · [Optional settings](docs/guide/settings.md) ·
+[Add support for your car](docs/guide/new-car.md) · [Developer docs](docs/README.md)
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, study, modify and share for any
-**noncommercial** purpose. Selling it, selling it pre-installed, or including it in a paid
-product or service requires written permission from
-[josemalm32](https://github.com/josemalm32). See [NOTICE.md](NOTICE.md) (includes mbed TLS,
-Apache-2.0).
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free for noncommercial use. Selling it, or including it in a paid product or
+service, needs written permission from josemalm32. See [NOTICE.md](NOTICE.md). `aawifi` is a separate GPL-3.0 program;
+its source is in `third_party/aawifi`.
 
-## Disclaimer
-
-Not affiliated with BMW or Google. It installs a plugin in the CIC flash and uses internal
-CIC functions. Use at your own risk and never operate the screen while driving.
+Not affiliated with BMW or Google. Never operate the screen while driving.

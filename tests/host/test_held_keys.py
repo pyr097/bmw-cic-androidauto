@@ -69,7 +69,7 @@ settings = r"""
 #include "aap_i18n.h"
 enum { ACTION_BOOST = 102, ACTION_FPS, ACTION_WIRELESS, ACTION_NOWPLAYING, ACTION_HOLDVOICE, ACTION_HOLDMENU,
        ACTION_LANG_FIRST = 110, MODEL_BTN_SETTINGS = 150, MODEL_BTN_LANG, MODEL_BTN_BOOST, MODEL_TEXT_FPS = 153,
-       MODEL_HINT = 158, MODEL_LANG_TEXT = 159, MODEL_FPS_ON = 165, MODEL_LANG_ON = 170 };
+       MODEL_HINT = 158, MODEL_LANG_TEXT = 260, MODEL_FPS_ON = 165, MODEL_LANG_ON = 270 };
 static std::map<unsigned, std::string> text; static std::map<unsigned, bool> on;
 namespace bmw { struct PluginApp { void updateModel(unsigned m, bool v) { on[m] = v; } }; }
 struct UiGuard {};
@@ -81,18 +81,24 @@ static void put_file(const char* p, const char* v) { FILE* f = fopen(p, "w"); fp
 static void alog(const char*) {}
 static void alog_val(const char*, int) {}
 static void status_line(bmw::PluginApp*);
-""" + part("static const int kLangs[6]", "static void status_line(bmw::PluginApp* app) {\n    g_dra_mode") + r"""
+""" + part("enum { LANG_CHOICES = 10 }", "static void status_line(bmw::PluginApp* app) {\n    g_dra_mode") + r"""
 static void status_line(bmw::PluginApp* app) { settings_page(app); }
 int main() {
     bmw::PluginApp app;
-    /* Auto: the CIC's language when it is one of the five, else English */
-    static const int cic[][2] = {{1, AAP_DE}, {4, AAP_ES}, {5, AAP_IT}, {6, AAP_FR}, {8, AAP_EN}, {17, AAP_EN}, {18, AAP_EN}, {3, AAP_EN}};
+    /* Auto: the CIC's language when it has a translation, else English */
+    static const int cic[][2] = {{1, AAP_DE}, {4, AAP_ES}, {5, AAP_IT}, {6, AAP_FR}, {7, AAP_NL}, {8, AAP_NL}, {14, AAP_RU}, {17, AAP_PT}, {18, AAP_PL}, {3, AAP_EN}};
     for (unsigned i = 0; i < sizeof cic / sizeof cic[0]; ++i) { g_lang_raw = cic[i][0]; apply_language(); assert(g_lang == cic[i][1]); }
     g_lang_raw = 1;
     assert(onSetting(&app, ACTION_LANG_FIRST + 3) && g_lang == AAP_IT && on[MODEL_LANG_ON + 3] && !on[MODEL_LANG_ON]);
     assert(text[MODEL_BTN_LANG] == "Lingua: Italiano" && text[MODEL_BTN_SETTINGS] == "Impostazioni");
     assert(onSetting(&app, ACTION_LANG_FIRST) && g_lang == AAP_DE && !file_exists(AAP_LANG_TXT));
     assert(onSetting(&app, ACTION_LANG_FIRST + 1) && g_lang == AAP_EN);
+    /* every choice is stored and read back */
+    for (int i = 1; i < LANG_CHOICES; ++i) {
+        assert(onSetting(&app, ACTION_LANG_FIRST + i) && g_lang == kLangs[i] && lang_choice() == i && on[MODEL_LANG_ON + i]);
+    }
+    assert(text[MODEL_LANG_TEXT + 9] == kLangName[9]);
+    onSetting(&app, ACTION_LANG_FIRST + 1);
     /* defaults */
     assert(!on[MODEL_FPS_ON] && !on[MODEL_FPS_ON + 1] && on[MODEL_FPS_ON + 2] && on[MODEL_FPS_ON + 3] && on[MODEL_FPS_ON + 4]);
     assert(text[MODEL_BTN_BOOST] == "Volume boost: Off" && text[MODEL_HINT] == "");

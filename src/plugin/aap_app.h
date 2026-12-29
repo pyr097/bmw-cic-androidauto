@@ -63,12 +63,12 @@ enum {
     MODEL_NIGHT_TEXT = 249,        /* "Day/Night: <choice>" button, then the four texts 250..253 */
     ACTION_BOOST = 102, ACTION_FPS = 103, ACTION_WIRELESS = 104, ACTION_NOWPLAYING = 105,
     ACTION_HOLDVOICE = 106, ACTION_HOLDMENU = 107,   /* Settings page (hmiState 30) */
-    ACTION_LANG_FIRST = 110,       /* Language page (31): raActions 110..115 auto, en, es, it, de, fr */
+    ACTION_LANG_FIRST = 110,       /* Language page (31): raActions 110..119 auto, en, es, it, de, fr, nl, pt, pl, ru */
     MODEL_BTN_SETTINGS = 150, MODEL_BTN_LANG = 151, MODEL_BTN_BOOST = 152,
     MODEL_TEXT_FPS = 153,          /* then wireless, now playing, hold voice, hold menu: 153..157 */
-    MODEL_HINT = 158, MODEL_LANG_TEXT = 159,        /* 159..164 */
+    MODEL_HINT = 158, MODEL_LANG_TEXT = 260,        /* 260..269 */
     MODEL_FPS_ON = 165,            /* toggles 165..169 in the same order */
-    MODEL_LANG_ON = 170,           /* 170..175 */
+    MODEL_LANG_ON = 270,           /* 270..279 */
     MODEL_STATUS = 186, MODEL_AUDIO_ON = 246, MODEL_LOGS_ON = 247, MODEL_AUTO_ON = 248,
     BTN_DISCONNECT = 15,           /* AAPlugin.xml button id of Disconnect */
     MODEL_BTN_FIRST = 240,

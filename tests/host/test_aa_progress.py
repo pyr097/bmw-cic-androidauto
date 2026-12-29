@@ -11,7 +11,7 @@ assert [(c.get("action"), c.get("model"), c.get("textModel")) for c in controls]
     ("189", "246", "243"), ("204", "247", "244"), ("191", "248", "245"),
     ("197", "232", "250"), ("198", "233", "251"), ("199", "234", "252"), ("200", "235", "253"),
     ("103", "165", "153"), ("104", "166", "154"), ("105", "167", "155"), ("106", "168", "156"), ("107", "169", "157")] + [
-    (str(122 + k), str(170 + k), str(159 + k)) for k in range(6)]
+    (str(122 + k), str(270 + k), str(260 + k)) for k in range(10)]
 for i in range(4):     # the choice first, then back to the Settings page
     steps = list(xml.find(f".//combinedAction[@id='{197 + i}']/actions"))
     assert [(s.tag, s.get("target")) for s in steps] == [("raAction", None), ("hmiAction", "30")]
@@ -23,9 +23,9 @@ assert xml.find(".//hmiState[@id='30']//button[@action='196']").get("model") == 
 assert xml.find(".//hmiState[@id='10']//button[@action='100']").get("model") == "150"
 assert xml.find(".//hmiAction[@id='100']").get("target") == "30"
 assert xml.find(".//hmiAction[@id='108']").get("target") == "31"
-for k in range(6):     # language: the choice, then back to Settings
+for k in range(10):    # language: the choice, then back to Settings
     steps = list(xml.find(f".//combinedAction[@id='{122 + k}']/actions"))
-    assert [(s.get("id"), s.get("target")) for s in steps] == [(str(110 + k), None), (str(116 + k), "30")]
+    assert [(s.get("id"), s.get("target")) for s in steps] == [(str(110 + k), None), (str(132 + k), "30")]
 ids = [e.get("id") for tag in ("actions", "models", "hmiStates", "events") for e in xml.find(f".//{tag}").iter()
        if e.get("id") and e.tag != "property"]
 assert len(ids) == len(set(ids))

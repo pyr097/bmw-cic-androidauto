@@ -158,6 +158,10 @@ static void* aap_create(bmw::IDispatcher& dispatcher, const char* name,
     install<ACTION_LANG_FIRST + 3>(app);
     install<ACTION_LANG_FIRST + 4>(app);
     install<ACTION_LANG_FIRST + 5>(app);
+    install<ACTION_LANG_FIRST + 6>(app);
+    install<ACTION_LANG_FIRST + 7>(app);
+    install<ACTION_LANG_FIRST + 8>(app);
+    install<ACTION_LANG_FIRST + 9>(app);
     g_app = app; g_quit = 0; g_posted = 0;
     g_hmi_tid = pthread_self();
     g_pu = capture_pu();

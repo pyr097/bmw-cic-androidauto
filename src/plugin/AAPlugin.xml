@@ -46,37 +46,61 @@
       <combinedAction id="122" sync="TRUE">
         <actions>
           <raAction id="110" />
-          <hmiAction id="116" target="30" />
+          <hmiAction id="132" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="123" sync="TRUE">
         <actions>
           <raAction id="111" />
-          <hmiAction id="117" target="30" />
+          <hmiAction id="133" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="124" sync="TRUE">
         <actions>
           <raAction id="112" />
-          <hmiAction id="118" target="30" />
+          <hmiAction id="134" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="125" sync="TRUE">
         <actions>
           <raAction id="113" />
-          <hmiAction id="119" target="30" />
+          <hmiAction id="135" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="126" sync="TRUE">
         <actions>
           <raAction id="114" />
-          <hmiAction id="120" target="30" />
+          <hmiAction id="136" target="30" />
         </actions>
       </combinedAction>
       <combinedAction id="127" sync="TRUE">
         <actions>
           <raAction id="115" />
-          <hmiAction id="121" target="30" />
+          <hmiAction id="137" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="128" sync="TRUE">
+        <actions>
+          <raAction id="116" />
+          <hmiAction id="138" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="129" sync="TRUE">
+        <actions>
+          <raAction id="117" />
+          <hmiAction id="139" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="130" sync="TRUE">
+        <actions>
+          <raAction id="118" />
+          <hmiAction id="140" target="30" />
+        </actions>
+      </combinedAction>
+      <combinedAction id="131" sync="TRUE">
+        <actions>
+          <raAction id="119" />
+          <hmiAction id="141" target="30" />
         </actions>
       </combinedAction>
     </actions>
@@ -108,23 +132,31 @@
       <raDataModel id="156" />
       <raDataModel id="157" />
       <raDataModel id="158" />
-      <raDataModel id="159" />
-      <raDataModel id="160" />
-      <raDataModel id="161" />
-      <raDataModel id="162" />
-      <raDataModel id="163" />
-      <raDataModel id="164" />
       <raBoolModel id="165" value="FALSE" />
       <raBoolModel id="166" value="FALSE" />
       <raBoolModel id="167" value="FALSE" />
       <raBoolModel id="168" value="FALSE" />
       <raBoolModel id="169" value="FALSE" />
-      <raBoolModel id="170" value="FALSE" />
-      <raBoolModel id="171" value="FALSE" />
-      <raBoolModel id="172" value="FALSE" />
-      <raBoolModel id="173" value="FALSE" />
-      <raBoolModel id="174" value="FALSE" />
-      <raBoolModel id="175" value="FALSE" />
+      <raDataModel id="260" />
+      <raDataModel id="261" />
+      <raDataModel id="262" />
+      <raDataModel id="263" />
+      <raDataModel id="264" />
+      <raDataModel id="265" />
+      <raDataModel id="266" />
+      <raDataModel id="267" />
+      <raDataModel id="268" />
+      <raDataModel id="269" />
+      <raBoolModel id="270" value="FALSE" />
+      <raBoolModel id="271" value="FALSE" />
+      <raBoolModel id="272" value="FALSE" />
+      <raBoolModel id="273" value="FALSE" />
+      <raBoolModel id="274" value="FALSE" />
+      <raBoolModel id="275" value="FALSE" />
+      <raBoolModel id="276" value="FALSE" />
+      <raBoolModel id="277" value="FALSE" />
+      <raBoolModel id="278" value="FALSE" />
+      <raBoolModel id="279" value="FALSE" />
       <raDataRequestModel id="230" modelType="vehicle.location" />
       <raDataRequestModel id="231" modelType="mmi.language" />
     </models>
@@ -163,12 +195,16 @@
       </hmiState>
       <hmiState id="31" text="Android Auto">
         <components>
-          <radiobutton id="51" action="122" text="Auto" model="170" textModel="159" />
-          <radiobutton id="52" action="123" text="English" model="171" textModel="160" />
-          <radiobutton id="53" action="124" text="Espanol" model="172" textModel="161" />
-          <radiobutton id="54" action="125" text="Italiano" model="173" textModel="162" />
-          <radiobutton id="55" action="126" text="Deutsch" model="174" textModel="163" />
-          <radiobutton id="56" action="127" text="Francais" model="175" textModel="164" />
+          <radiobutton id="51" action="122" text="Auto" model="270" textModel="260" />
+          <radiobutton id="52" action="123" text="English" model="271" textModel="261" />
+          <radiobutton id="53" action="124" text="Espanol" model="272" textModel="262" />
+          <radiobutton id="54" action="125" text="Italiano" model="273" textModel="263" />
+          <radiobutton id="55" action="126" text="Deutsch" model="274" textModel="264" />
+          <radiobutton id="56" action="127" text="Francais" model="275" textModel="265" />
+          <radiobutton id="57" action="128" text="Nederlands" model="276" textModel="266" />
+          <radiobutton id="58" action="129" text="Portugues" model="277" textModel="267" />
+          <radiobutton id="59" action="130" text="Polski" model="278" textModel="268" />
+          <radiobutton id="60" action="131" text="Russian" model="279" textModel="269" />
         </components>
       </hmiState>
       <terminalUI id="210" action="211" text="Auto">

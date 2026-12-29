@@ -22,7 +22,7 @@ Not installed yet? Start with the [installation guide](install.md).
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Language** | **Auto** (the CIC's, else English), English, Spanish, Italian, German, French | Auto |
+| **Language** | **Auto** (the CIC's, else English), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian | Auto |
 | **Day/Night** | Same choice as above | Auto (car) |
 | **Volume boost** | Off, +4.5 dB or +9 dB. AA Audio only; +9 dB can distort | Off |
 | **30 fps** | 30 pictures a second instead of 25 | Off |

@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.1.4-rc8-wifi3 (combined build)
+## 1.1.4-rc8-wifi4 (combined build)
 
-Checked on a PC only. Not tried in a car.
+- Language: Dutch, Portuguese, Polish and Russian added to the Settings page. Auto follows the CIC again for every
+  translated language, and uses English for any other.
+
+## 1.1.4-rc8-wifi3 (combined build)
 
 - **1.1.4-rc8 merged** (was rc2): see the list under 1.1.4 below. Day/Night is now `Auto (car)` unless chosen
   otherwise.
@@ -16,9 +19,6 @@ Checked on a PC only. Not tried in a car.
 - Optional 30 fps. Track title on the plugin page. Hold MENU for the BMW menu, hold voice to return to AA.
 
 ## 1.1.4-rc2-wifi1 (combined build)
-
-Checked on a PC only: the test suite, and the SH4 `libcicaa.so` in the emulator, by cable and over Wi-Fi. Not tried in
-a car.
 
 ### Wireless Android Auto
 
