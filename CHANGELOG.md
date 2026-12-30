@@ -1,6 +1,6 @@
 # Changelog
 
-## Next release
+## 1.1.4-rc8-wifi7 (combined build)
 
 - The Language page lists Russian as `Russian`, in letters that every CIC can show.
 - Wireless (`aawifi` 0.4): the connection no longer depends on the CIC's clock. When the CIC set its clock back during a

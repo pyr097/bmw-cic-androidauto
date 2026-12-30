@@ -5,7 +5,7 @@ extra box: it is a plugin that runs on the CIC itself and works with the iDrive 
 the speakers and the car's microphone.
 
 This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto), version
-`1.1.4-rc8-wifi6`. It is not an official release.
+`1.1.4-rc8-wifi7`. It is not an official release.
 
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
