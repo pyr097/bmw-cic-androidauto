@@ -33,6 +33,7 @@ Drawings, not photos. The look differs a little between CIC versions.
 | [fcischele](https://github.com/fcischele/bmw-cic-androidauto) | Stability fixes, Docker build, emulator, tests, project layout |
 | [mjoliver](https://github.com/mjoliver/bmw-cic-androidauto) | The better AA Audio resampler |
 | [wdijahah and bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) | Video decoder base, display route, many CIC techniques, and the base of `aawifi` |
+| [VelvetyWhite (Emilian Covrig)](https://github.com/VelvetyWhite/bmw-cic-androidauto) | Notes on wireless Android Auto: answering the phone's pings over Bluetooth |
 | [Wozzify](https://github.com/Wozzify/EWESB-Coder-Cic) | EWESB Coder, for coding the CIC over USB |
 
 Many more people contributed code, translations and car tests: see [CREDITS.md](CREDITS.md).
