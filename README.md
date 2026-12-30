@@ -44,7 +44,7 @@ Many more people contributed code, translations and car tests: see [CREDITS.md](
 Compared with the official 1.1.4-rc8:
 
 **Added**
-- **Wireless Android Auto** with a TP-Link Archer T2UB Nano ([guide](docs/guide/wireless.md))
+- **Wireless Android Auto** with a TP-Link Archer T2UB Nano or T600UB Nano ([guide](docs/guide/wireless.md))
 - **Settings page** on the CIC: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons
 - **Language choice:** Auto (follows the CIC), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian
 - **Now playing:** the track title on the plugin page
