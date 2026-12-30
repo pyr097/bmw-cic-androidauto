@@ -111,6 +111,9 @@ The CIC must have `REMOTE_HMI` coded as `aktiv`. Details: [installation guide](d
 | `AAPlugin-Uninstaller-<version>.zip` | Copied to the stick |
 | `AAPlugin-Full-Uninstaller-<version>.zip` | **Deleted** |
 
+If [CarPlay](https://github.com/pyr097/bmw-cic-mmi) is installed too, it stays on the CIC. Installing it again afterwards is
+**recommended, but not required**.
+
 ## Building
 
 You need QNX Momentics 6.3.x and Python 3.8+. The video decoder runs on a separate chip, so choose one:

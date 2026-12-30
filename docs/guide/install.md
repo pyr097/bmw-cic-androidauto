@@ -102,4 +102,7 @@ them on the stick: a file that is missing goes back to its default.
 
 This removes the plugin, its settings and the certificate from the CIC.
 
+If [CarPlay](https://github.com/pyr097/bmw-cic-mmi) is installed too, it stays on the CIC. Installing it again afterwards is
+**recommended, but not required**.
+
 On HmiMain B0909-500-0920E the menu entry is under **External devices**: push the knob on the USB source.
