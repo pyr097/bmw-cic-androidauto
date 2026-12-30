@@ -34,6 +34,7 @@ the session ends cleanly instead of hanging.
 | `./scripts/emu.sh` | 1280x720 video, newest zip in `builds/` |
 | `./scripts/emu.sh --sd` | 800x480 video (SD build) |
 | `./scripts/emu.sh --unplug` | Pull the cable in the middle |
+| `./scripts/emu.sh --wifi` | The phone comes over Wi-Fi; `aawifi` and its stick are stand-ins |
 | `./scripts/emu.sh toolchains/AAPlugin-1.1.3.zip` | A specific zip, for example the official release |
 | `python3 tools/emu/emu.py --seconds 20` | Longer stream (inside the emu container) |
 
@@ -51,6 +52,7 @@ A crash is reported with the address and the function.
 
 - `AAPlugin.so` / `libaahmi.so` (the page and HmiMain), `cicaalive`, `aadsp`, `dspload`,
   `aapsplash`: these need the car's HMI, DSPs and display.
+- `aawifi`: its Bluetooth, Wi-Fi and driver.
 - The installer and the flash/HDD layout.
 - The microphone and real sound output.
 - Real timing: a PC is much faster than the CIC, and QEMU does not model USB or DSP load.

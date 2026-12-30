@@ -19,7 +19,7 @@ nothing has to be taken apart.
 Check these five things first:
 
 - [ ] **The car has a CIC HIGH.** NBT, NBT EVO, CIC MID and CCC do not work.
-      Its software must be in the [compatibility table](../../README.md#hmimain-builds):
+      Its software must be in the [compatibility table](../../README.md#compatibility):
       [how to find your version](cic-version.md).
 - [ ] **`REMOTE_HMI` is coded to `aktiv`.** Without it the CIC does not show the Android Auto
       entry. It is changed with a coding tool (NCS Expert, E-Sys or BimmerCode). Not sure? Go
@@ -82,7 +82,7 @@ A few extra `.txt` and `.md` files (licenses) in the root are normal. Keep the f
 5. The status line goes up to `AA connected 100%` and Android Auto appears.
 
 That is all. Next: [how to use it](usage.md), with the buttons, the music source and starting
-by itself. If it does not connect, see [Troubleshooting](troubleshooting.md#the-page-opens-but-android-auto-does-not-start).
+by itself. For Wi-Fi instead of a cable, see [Wireless Android Auto](wireless.md). If it does not connect, see [Troubleshooting](troubleshooting.md#the-page-opens-but-android-auto-does-not-start).
 
 ## Update
 
@@ -100,7 +100,8 @@ them on the stick: a file that is missing goes back to its default.
    restarts by itself.
 4. Unplug the stick. The report is in `AAUNINSTALL.TXT`.
 
-This removes the plugin, its settings and the certificate from the CIC.
+This removes the plugin, its settings and the certificate from the CIC, and copies the logs to the stick.
+`AAPlugin-Full-Uninstaller-<version>.zip` works the same way, but **deletes** the logs.
 
 If [CarPlay](https://github.com/pyr097/bmw-cic-mmi) is installed too, it stays on the CIC. Installing it again afterwards is
 **recommended, but not required**.

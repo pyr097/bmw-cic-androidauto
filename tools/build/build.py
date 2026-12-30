@@ -514,10 +514,10 @@ def main():
         z.write(ROOT / 'third_party/aawifi/AAWIFI-SOURCE.zip' if old_wifi else aawifi_source(b / 'AAWIFI-SOURCE.zip'), 'AAWIFI-SOURCE.zip')
         z.write(ROOT / 'third_party/lwip/COPYING', 'LWIP-LICENSE.txt')
         z.writestr('AAPLUGIN-INSTALL.txt',
-                   f'AAPlugin {ver} - Android Auto for BMW CIC HIGH (CIC C1A or C13)\r\n'
+                   f'AAPlugin {ver} - Android Auto for BMW CIC HIGH\r\n'
                    'Extract everything to the root of a FAT32 USB stick, add your AA head-unit\r\n'
                    'certificate as AAHU.CRT + AAHU.KEY (PEM), plug it in and restart the CIC.\r\n'
-                   'Details: https://github.com/josemalm32/bmw-cic-androidauto\r\n')
+                   'Details: https://github.com/pyr097/bmw-cic-androidauto\r\n')
     print(f'Release zip: {rel}')
     if have_certs:
         print('Certificate included in the zip (the project pair is public; a personal pair must not be published).')

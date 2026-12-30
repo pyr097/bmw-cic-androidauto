@@ -48,6 +48,7 @@ the plugin/installer logic with Python. They cover, among others:
 - DSP/video helpers: recovery, stale link, flip statistics, cadence, reader crash, HD
   profiles (`test_dsp_*`, `test_flip_stats`, `test_cadence`, `test_hd_profiles`).
 - TLS: GCM flow and a full handshake (`test_gcm_flow`, `test_tls_gcm`).
+- Wireless: the `aawifi` program, its sign-in and the stick that starts as a CD-ROM (`test_wifi_*`).
 - Firmware-specific: B0909 selector, HmiMain tests (`test_b0909`, `test_audio_ptt`).
 
 ### Installer tests
@@ -68,12 +69,11 @@ path. These tests need only a host C compiler.
 |---|---|
 | `test_gcm_flow.py` | mbed TLS 3.6.7 sources (`third_party/mbedtls` or `MBEDTLS_DIR`) and a C compiler |
 | `test_tls_gcm.py` | mbed TLS sources plus Python `cryptography` |
+| `test_wifi_handshake.py` | mbed TLS sources |
 | `test_hd_profiles.py` | Paths to a C13 and a C1A DSP image, passed as arguments |
 | `test_b0909.py`, `test_audio_ptt.py` | An extracted HmiMain ELF, passed as an argument |
 
-When the prerequisite is missing the test prints `SKIP` and exits 0. In this environment
-`cryptography` is not installed, so `test_tls_gcm.py` skips; `ffmpeg` is available for the
-emulator.
+When the prerequisite is missing the test prints `SKIP` and exits 0.
 
 ## Writing a test
 

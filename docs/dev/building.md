@@ -11,7 +11,7 @@ same layout.
 | Tool | Notes |
 |---|---|
 | **QNX Momentics 6.3.x** | SH4 target toolchain (`ntosh-gcc-3.3.5`, `ntosh-as`, `ntosh-ld`, `ntosh-strip`). Not distributed here |
-| **TI C6000 code generation tools 7.4.24** | Builds the `c64avc` DSP blob. Only needed when `src/c64avc` changes |
+| **TI C6000 code generation tools 7.4.24** | Builds the `c64avc` DSP blob. Not needed when `PREBUILT_DSP_ZIP` points to a release zip whose decoder is reused |
 | **mbed TLS 3.6.7** | Git submodule `third_party/mbedtls`. `git submodule update --init third_party/mbedtls` |
 | **Python 3.8+** | Build scripts and tests |
 | **bash** | On Windows use Git for Windows' bash, not WSL's |
@@ -48,24 +48,20 @@ Options:
 ## Docker build
 
 The image uses Debian 13's open-source SH4 GCC through `tools/build/open`, so no QNX licence
-is needed. The only file to supply is the DSP decoder:
-
-| File in `toolchains/` | What |
-|---|---|
-| `toolchains/AAPlugin-1.1.3.zip` | The release. Its decoder is reused while `src/c64avc` is unchanged since 1.1.3. Not usable with `--sd` |
-| `toolchains/c6000_7.4.24/` | TI C6000 CGT 7.4.24 for Linux, installed (`bin/`, `include/`, `lib/`), copied without symlinks |
+is needed. The DSP decoder needs TI C6000 CGT 7.4.24 for Linux, installed (`bin/`, `include/`, `lib/`), in
+`toolchains/c6000_7.4.24/`, copied without symlinks. (`build.sh` can also reuse the decoder of the 1.1.3 release, but
+`src/c64avc` has changed since.)
 
 ```bash
 ./build.sh          # -> builds/AAPlugin-<version>.zip
 ./build.sh --sd     # same options as tools/build/build.py
 ```
 
-`build.sh` checks the toolchain, sets `PREBUILT_DSP_ZIP` when it reuses the release decoder,
-initializes the mbed TLS submodule and runs `docker compose run --rm --build build "$@"`.
+`build.sh` checks the toolchain, initializes the mbed TLS submodule and runs `docker compose run --rm --build build "$@"`.
 
 On WSL keep the repository on the Linux disk, not under `/mnt/c`.
 
-> Builds made with the open toolchain have not been tried in a car yet, only in the
+> Builds made with the open toolchain have had little car testing; they run in the
 > [emulator](emulator.md). Keep the official release and the uninstaller stick at hand.
 
 ## What the build does
@@ -80,10 +76,12 @@ On WSL keep the repository on the Linux disk, not under `/mnt/c`.
 5. Builds `libaahmi.so` from `src/plugin` and the tiny flash `AAPlugin.so` from
    `loader.cpp`. `libavc` patches in `patches/libavc-*.patch` belong to the old decoder path
    and are not part of the current build.
-6. Compiles the UI translations from `src/plugin/aap_i18n.h` into `texts.bin`.
-7. Builds the `c64avc` blob for every DSP image listed in `cpldsp/hd.on` (or copies it from
+6. Compiles `aawifi` (wireless) from `third_party/aawifi/src` with lwIP and mbed TLS; `AAWIFI_PREBUILT=1` takes the
+   older ready-made 0.2 instead. Its source goes into the zip as `AAWIFI-SOURCE.zip` (GPL-3.0).
+7. Compiles the UI translations from `src/plugin/aap_i18n.h` into `texts.bin`.
+8. Builds the `c64avc` blob for every DSP image listed in `cpldsp/hd.on` (or copies it from
    `PREBUILT_DSP_ZIP`), and stages `cpldsp/dspload`.
-8. Downloads nothing. Stages `builds/usb/AAP/`, encodes `copie_scr.sh` with
+9. Downloads nothing. Stages `builds/usb/AAP/`, encodes `copie_scr.sh` with
    `tools/dev/encdec_sh.py`, copies `AAPlugin.xml`/`.manifest` (compacted, connector `0`),
    adds licenses and writes the zip.
 
@@ -101,6 +99,7 @@ verifies that the canonical XML did not change.
 | `builds/AAPlugin-SD-<version>.zip` | Same for `--sd` |
 | `builds/uninstall/` | Uninstaller stick, made by `build_uninstaller.py` |
 | `builds/AAPlugin-Uninstaller-<version>.zip` | Uninstaller zip |
+| `builds/AAPlugin-Full-Uninstaller-<version>.zip` | From `build_uninstaller.py --full`: also deletes the logs |
 
 All of `builds/` and `toolchains/` are git-ignored. `certs/` is tracked (see below).
 

@@ -1,12 +1,10 @@
-# aawifi – wireless Android Auto for BMW CIC (TP-Link Archer T2UB Nano)
+# aawifi – wireless Android Auto for BMW CIC (TP-Link Archer T2UB Nano, T600UB Nano)
 
-aawifi is a separate program for the BMW CIC (QNX 6.3.2, SH4). It drives the TP-Link Archer T2UB Nano
+aawifi is a separate program for the BMW CIC (QNX 6.3.2, SH4). It drives the TP-Link Archer T2UB Nano or T600UB Nano
 (Realtek RTL8821CU, Wi-Fi and Bluetooth on one USB stick) and lets an Android phone start Android Auto over Wi-Fi.
 The Android Auto session itself still runs in AAPlugin's libcicaa; aawifi only carries the phone's TCP stream.
 
-Status: 0.1 ran in a car once (24.12.2026, E9x LCI, CIC C16A): Bluetooth, the Wi-Fi setup over Bluetooth, the access
-point, WPA2 and the phone's TCP connection worked; the Android Auto session did not start.
-0.2 changed that.
+Experimental. How to use it: https://github.com/pyr097/bmw-cic-androidauto/blob/main/docs/guide/wireless.md
 
 ## Changes in 0.5
 
@@ -30,8 +28,6 @@ point, WPA2 and the phone's TCP connection worked; the Android Auto session did 
 - SDP length check of commit 54bc94ac (#296).
 - State `AW_ST_STARTING` in `aawifi.chan` while the stick is being started; the switch also ends that wait.
 - lwIP's sockets apart from the QNX headers (`aw_sock.c`); compiled by AAPlugin's `tools/build/build.py`.
-
-Built and checked on a PC only, **untested in a car**.
 
 ## Changes in 0.2
 

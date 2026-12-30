@@ -58,10 +58,6 @@ Compared with the official 1.1.4-rc8:
 - Autoconnect does not stay off silently
 - The uninstaller keeps any log it could not copy
 
-**Behind the official version**
-- The noise fix for the bottom edge while scrolling needs a decoder built with TI's tools. Builds that reuse an older
-  decoder do not have it (see [Building](#building)).
-
 Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## What you get
@@ -120,7 +116,8 @@ If [CarPlay](https://github.com/pyr097/bmw-cic-mmi) is installed too, it stays o
 You need QNX Momentics 6.3.x and Python 3.8+. The video decoder runs on a separate chip, so choose one:
 
 - **Full build:** also install TI C6000 tools 7.4.24 and Git for Windows, and set `C6X_ROOT`.
-- **Without TI's tools:** set `PREBUILT_DSP_ZIP` to an existing installer zip, and its decoder is reused.
+- **Without TI's tools:** set `PREBUILT_DSP_ZIP` to an installer zip from the
+  [releases](https://github.com/pyr097/bmw-cic-androidauto/releases), and its decoder is reused.
 
 In Windows PowerShell:
 

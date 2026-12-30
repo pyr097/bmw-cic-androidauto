@@ -1,7 +1,7 @@
 # Finding your CIC version
 
 Android Auto works only with the CIC software versions in the
-[compatibility table](../../README.md#hmimain-builds). Here is how to find yours.
+[compatibility table](../../README.md#compatibility). Here is how to find yours.
 
 ## What you are looking for
 
@@ -102,5 +102,5 @@ This **installs the plugin** if the DSP image is known. You can [uninstall it](i
 
 ## I have it. Now what?
 
-- **In the [compatibility table](../../README.md#hmimain-builds):** go to the [installation guide](install.md).
+- **In the [compatibility table](../../README.md#compatibility):** go to the [installation guide](install.md).
 - **Not in the table:** update the CIC or ask for support, see [Adding support for your car](new-car.md).

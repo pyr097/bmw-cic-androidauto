@@ -13,7 +13,7 @@ button is pressed).
 
 | Mode | File on the HDD | What happens |
 |---|---|---|
-| **AA Audio** | `/mnt/hbdebug/aap/aaaudio.on` | Media channel 4 is announced and sent over USB as PCM; `aadsp` plays it on the CIC's music DSP (`dra300`) |
+| **AA Audio** | `/mnt/hbdebug/aap/aaaudio.on` | Media channel 4 is announced and sent as PCM; `aadsp` plays it on the CIC's music DSP (`dra300`) |
 | **BT Audio** (default) | none | Channel 4 is **not** announced; the phone plays music over Bluetooth A2DP and the CIC keeps its own source and keys |
 
 Speech (channel 5), system (channel 6) and the microphone input (channel 7) are announced in
@@ -44,7 +44,8 @@ The plugin spawns `aadsp ring 3` (or `1` on the fallback path) once the AA pictu
 `aadsp`:
 
 1. attaches to ring 0 and starts at the current write position;
-2. pulls media PCM at the decoder's rate, mixes the system sounds from ring 2 into it (16 kHz
+2. pulls media PCM at the decoder's rate through a 16-tap windowed sinc resampler, applies the volume boost
+   (`boost.lvl`: +4.5 or +9 dB), mixes the system sounds from ring 2 into it (16 kHz
    mono linearly upsampled to 48 kHz, saturated), and sends silence when the phone is idle so
    the decoder keeps running;
 3. keeps a small target buffer (see `dra300_ms.txt`, 60..1000 ms, default 600) and trims

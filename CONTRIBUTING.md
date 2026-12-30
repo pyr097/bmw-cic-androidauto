@@ -33,8 +33,8 @@ flash/boot path, so keep changes small and state what was tested and where.
 
 Requirements depend on what you build:
 
-- **Docker build (recommended on Linux/WSL):** Docker with Compose, and one of the TI DSP
-  toolchains or the `toolchains/AAPlugin-1.1.3.zip` release. See
+- **Docker build (recommended on Linux/WSL):** Docker with Compose, and TI C6000 CGT
+  7.4.24 for Linux. See
   [Building from source](docs/guide/building.md#docker).
 
   ```bash

@@ -40,6 +40,8 @@ and plug it in again: the installer first repairs the interrupted installation.
 | Status line | What to do |
 |---|---|
 | `Waiting for phone 20%` | Unlock the phone. Try another **data** cable. |
+| `Waiting for phone (Wi-Fi BMW AA) 20%` | Same as above with a cable. Without one, see [Wireless](wireless.md#it-does-not-connect). |
+| `Starting Wi-Fi stick 15%` | Wait up to 2½ minutes. |
 | `Check the phone cable` | Unplug the phone, plug it in again and select **Connect**. |
 | `USB off: restart the CIC` | The CIC switched its USB ports off. Restart it. |
 | `Unable to start AA` | Look at `AASETTINGS.TXT`: with `certificate=no`, put `AAHU.CRT` and `AAHU.KEY` on the stick and install again. Otherwise unplug the phone and try once more. |

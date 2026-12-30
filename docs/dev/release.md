@@ -8,7 +8,7 @@ uninstaller. The car expects nothing else.
 The single source of the version is
 
 ```c
-#define AAP_VERSION "1.1.3"     /* src/common/aap_paths.h */
+#define AAP_VERSION "1.1.4-rc8-wifi8"     /* src/common/aap_paths.h */
 ```
 
 The build reads it and uses it for:
@@ -18,7 +18,7 @@ The build reads it and uses it for:
 - `libcicaa`'s startup line and `/dev/shmem/aap.runtime`;
 - the log header and the reports (`AAINSTALL.TXT`, `AASETTINGS.TXT`, `AAUNINSTALL.TXT`).
 
-Tags are plain versions (`1.1.3`). Bump `AAP_VERSION`, add a `CHANGELOG.md` section, then tag
+Tags look like `v.1.1.4rc8-wifi8`. Bump `AAP_VERSION`, add a `CHANGELOG.md` section, then tag
 the commit.
 
 ## Changelog
@@ -33,6 +33,7 @@ known limitation. Do not merge duplicated headings; each version has one of each
 ./build.sh                              # HD (default)
 ./build.sh --sd                         # 800x480 variant, if published
 python3 tools/build/build_uninstaller.py
+python3 tools/build/build_uninstaller.py --full
 ```
 
 The uninstaller needs `builds/build/dspload` from a normal build (used only as the reboot
@@ -45,6 +46,7 @@ Outputs:
 | `builds/AAPlugin-<version>.zip` | yes; it includes the project's public certificate pair |
 | `builds/AAPlugin-SD-<version>.zip` | same |
 | `builds/AAPlugin-Uninstaller-<version>.zip` | yes |
+| `builds/AAPlugin-Full-Uninstaller-<version>.zip` | yes |
 
 The project's certificate pair is tracked in `certs/` and is public upstream, so release zips
 built here include it. If you use a personal or confidential pair, do not publish that zip and
@@ -55,7 +57,7 @@ do not commit the pair; put it on the stick root instead. Check the build output
 
 1. `git diff --check` and a clean working tree.
 2. `python3 tests/run_all.py` — all tests pass or skip for documented missing prerequisites.
-3. `./scripts/emu.sh` — the emulator passes with the new zip (and `--sd` if you ship an SD
+3. `./scripts/emu.sh`, also with `--wifi` and `--unplug`: the emulator passes with the new zip (and `--sd` if you ship an SD
    build).
 4. Inspect `builds/usb/`: `copie_scr.sh` encoded, `AAP/` complete, `AAP/cpldsp/hd.on` and the
    five blobs, `AAPlugin.xml`/`.manifest` with `<id>0</id>`.
@@ -84,8 +86,6 @@ Include:
 ## After publishing
 
 - Do not rebuild and replace the zip of an existing version; publish a new version instead.
-- Keep `toolchains/AAPlugin-<version>.zip` for the Docker build only while `src/c64avc` is
-  unchanged since that release. Once the decoder changes, the TI tools are required.
 - Update the README compatibility tables only with what was actually tested, and mark
   untested entries as supported/experimental.
 

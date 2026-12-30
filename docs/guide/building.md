@@ -38,6 +38,7 @@ Cloned without `--recursive`? Run `git submodule update --init third_party/mbedt
 | `builds/usb/` | Content of the install stick |
 | `builds/AAPlugin-<version>.zip` | The same plus licenses |
 | `builds/AAPlugin-Uninstaller-<version>.zip` | Made by `python tools/build/build_uninstaller.py`, after a build |
+| `builds/AAPlugin-Full-Uninstaller-<version>.zip` | The same with `--full`: it also deletes the logs |
 
 ## Building with your own QNX
 
@@ -58,12 +59,9 @@ with your tools, `set AAWIFI_PREBUILT=1` puts the older ready-made 0.2 on the st
 ## Docker
 
 No QNX licence needed: the image uses Debian's open-source SH4 GCC in place of Momentics (see `tools/build/open/`).
-The only file to supply is the DSP video decoder. Put one of these in `toolchains/`, which git ignores:
-
-| File | What |
-|---|---|
-| `toolchains/AAPlugin-1.1.3.zip` | The release: its decoder is reused, while `src/c64avc` is unchanged since 1.1.3. Not for `--sd` |
-| `toolchains/c6000_7.4.24/` | [TI C6000 CGT 7.4.24](https://www.ti.com/tool/download/C6000-CGT/7.4.24) for Linux, installed (`bin/`, `include/`, `lib/`); copy it, no symlinks |
+The video decoder needs TI's tools: put [TI C6000 CGT 7.4.24](https://www.ti.com/tool/download/C6000-CGT/7.4.24) for
+Linux, installed (`bin/`, `include/`, `lib/`), in `toolchains/c6000_7.4.24/`. Copy it, no symlinks; git ignores the
+folder.
 
 ```bash
 ./build.sh          # -> builds/AAPlugin-<version>.zip

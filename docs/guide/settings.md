@@ -21,7 +21,7 @@ word, and plug the stick in again.
 | `maxfps.txt` | Pictures per second, `5` to `60` (`0` = no limit) | `25` |
 | `video.txt` | `margin_w margin_h [dpi]`, see below | `80 120 140` |
 | `keymap.txt` | Lines `cic_key android_key`, for example `12 22` | built-in map |
-| `aawifi.off` | Empty file: [wireless Android Auto](wireless.md) off, the TP-Link stick is left alone | wireless on |
+| `aawifi.off` | Empty file: [wireless Android Auto](wireless.md) off, the TP-Link stick is left alone. The **Wireless** switch on the Settings page does the same, and is kept when you update | wireless on |
 | `dra300_packs.txt` | Delay of the music with AA Audio | built-in |
 | `connector.txt` | Menu connection, for example `0`, `124` or `136` (a change restarts the CIC). Only if the [menu entry is missing](troubleshooting.md#the-android-auto-entry-is-missing) | detected |
 

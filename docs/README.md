@@ -7,6 +7,7 @@
 | install, update or remove Android Auto | [Installation](guide/install.md) |
 | know if my car is supported | [Finding your CIC version](guide/cic-version.md) |
 | know the buttons and the options | [Using Android Auto](guide/usage.md) |
+| use Wi-Fi instead of a cable | [Wireless Android Auto](guide/wireless.md) |
 | solve or report a problem | [Troubleshooting](guide/troubleshooting.md) |
 | change the picture, GPS or keys | [Optional settings](guide/settings.md) |
 | get an unsupported car working | [Adding support for your car](guide/new-car.md) |

@@ -9,7 +9,7 @@ Two destinations are written:
 
 | Destination | Content |
 |---|---|
-| `/mnt/hbdebug/aap` (HDD) | `libcicaa.so`, `libaahmi.so`, `cicaalive`, `aadsp`, `dspload`, `texts.bin`, `hu.crt`/`hu.key`, patched `dvd_dm642_aa.bin`, `h264blob.bin`, `hd.on`, settings |
+| `/mnt/hbdebug/aap` (HDD) | `libcicaa.so`, `libaahmi.so`, `cicaalive`, `aadsp`, `dspload`, `aawifi` and its firmware (`fw/`), `texts.bin`, `hu.crt`/`hu.key`, patched `dvd_dm642_aa.bin`, `h264blob.bin`, `hd.on`, settings |
 | `/mnt/EFS_RO/Hmi/data/ro/Plugins/AAP` (flash) | `AAPlugin.so`, `.xml`, `.manifest` |
 | `/mnt/hbuser/*/ro/Plugins/AAP` (if present) | `.xml`, `.manifest` for an alternative HmiMain |
 
@@ -96,11 +96,14 @@ the id is left alone; the user must code `REMOTE_HMI=aktiv` first.
 
 ### Settings
 
-`keymap`, `vlead_ms`, `video`, `driver`, `gps`, `dra300_ms` and `maxfps` are copied from the
+`keymap`, `vlead_ms`, `video`, `driver`, `gps`, `dra300_ms`, `dra300_packs` and `maxfps` are copied from the
 stick root when present. A file whose first word is `default`, or a file that is not on the
 stick, removes the installed copy so the built-in default applies. Settings never trigger a
 reboot; they are read at the next AA start. A pulled-out stick must not remove anything, so
 removals happen only while the stick's payload is still there (`STICK_GONE` otherwise).
+
+Wireless: `aawifi.on` is created unless `aawifi.off` is on the stick or the user switched it off on the Settings page
+(`aawifi.useroff`). The other choices of the Settings page are left as they are.
 
 Flag files such as `segt.on` are created/removed the same way. Retired files (`zoom.on`,
 `full_video.txt`, `geom.txt`, `cpr.on`, ...) are removed after the DSP and plugin
@@ -128,7 +131,7 @@ for `/mnt`.
 `AAPUNINST/` (and optionally `dspload` as reboot helper). The script only acts when that
 folder is present:
 
-1. copy logs to `AALOGS/`;
+1. copy logs to `AALOGS/` (the full uninstaller, built with `--full`, deletes them instead);
 2. remove the flash plugin and any alternative HmiMain copy;
 3. remove `/mnt/hbdebug/aap` (libraries, DSP image, keys, settings); if the log copy failed,
    the logs are kept and the rest is removed, asking to free the stick and run it again;

@@ -36,7 +36,7 @@ optional `AADUMP/` files on the stick. Progress is shown by `AAP/aapsplash`.
 `uninstall_scr.plain.sh` removes the plugin from flash and alternative HMI locations, the
 HDD copy under `/mnt/hbdebug/aap`, and leaves the rest of the CIC untouched. It copies logs
 to `AALOGS/`, writes `AAUNINSTALL.TXT`, and reboots only if something was removed.
-`build_uninstaller.py` includes a fallback reboot helper when `builds/build/dspload` exists.
+Built with `--full` it deletes the logs instead of copying them. `build_uninstaller.py` includes a fallback reboot helper when `builds/build/dspload` exists.
 
 ## Further reading
 

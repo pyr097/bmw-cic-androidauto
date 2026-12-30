@@ -1,11 +1,12 @@
 # Architecture
 
-AAPlugin runs wired Android Auto on a BMW CIC HIGH (SH4, QNX 6.3.2). It is not a separate
+AAPlugin runs Android Auto, by cable or Wi-Fi, on a BMW CIC HIGH (SH4, QNX 6.3.2). It is not a separate
 application: it lives inside the CIC's HMI process (`HmiMain`) and reuses the head unit's
 own video DSP, display layer, audio paths, iDrive and steering-wheel keys.
 
 ```
  phone ──USB──> libcicaa.so  (worker thread inside HmiMain)
+ phone ──Wi-Fi──> aawifi ──QNX messages──> libcicaa.so
                   AOA switch -> AA version -> TLS 1.2 -> service discovery
                   H.264 ──> shm ring /cicaa_live   (avcC + length-prefixed NALs)
                   PCM   ──> shm ring /cicaa_audio  (3 byte rings: media, speech, system)
@@ -33,6 +34,7 @@ creates a second HMI process.
 | `cicaalive` | own process | Reads both shared rings, paces video, flips L1, writes the DM642 via `libdspipc` |
 | `aadsp` | own process | Music DSP (`dra300`) writer and AUX-in renamer |
 | `dspload` / `cpldspload` | own process | Patches the DSP image copy and swaps it in RAM |
+| `aawifi` | own process | Wireless: drives the Wi-Fi/Bluetooth stick and hands the phone's stream to `libcicaa`. GPL-3.0, see [its README](../../third_party/aawifi/AAWIFI-README.md) |
 | `aapsplash` | own process | Installer progress on its own layer-manager displayable |
 
 Threads inside `libaahmi.so`:
@@ -89,6 +91,8 @@ All runtime state uses the paths in `src/common/aap_paths.h`.
 | `/mnt/hbdebug/aap/` binaries, DSP image, `hu.crt`/`hu.key` | installer | persistent |
 | `/mnt/hbdebug/aap/logs.on`, `logs/*.log` | plugin, `libcicaa`, `cicaalive`, `aadsp` | only while logging is on |
 | `/mnt/hbdebug/aap/{aaaudio.on,autoconnect.on}` | plugin buttons | persistent |
+| `/mnt/hbdebug/aap/{lang.txt,daynight.txt,boost.lvl,fps30.on,nowplaying.off,holdvoice.off,holdmenu.off}` | Settings page | persistent |
+| `/mnt/hbdebug/aap/{aawifi.on,aawifi.useroff}` | installer, Settings page | persistent |
 | `/mnt/hbdebug/aap/*.txt` | installer (optional settings) | persistent |
 | `/dev/shmem/aap.*` | plugin, `cicaalive`, `aadsp`, `dspload` | RAM, lost on restart |
 | `/cicaa_live`, `/cicaa_audio` | `libcicaa` -> `cicaalive` / `aadsp` | RAM |

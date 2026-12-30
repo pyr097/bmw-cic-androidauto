@@ -7,7 +7,7 @@ It would not work the way it does without the people below. Thank you!
 
 | Who | What |
 |---|---|
-| **[@wdijahah](https://github.com/wdijahah)** (scrypt_tokens) and the [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) CarPlay port | **DSP video**: the c64avc H.264 decoder for the DM642 and the L1 display route. Also the camera guard, iDrive and scroll-wheel keys, USB recovery, HmiMain profiles, DSP images and many ideas reimplemented here |
+| **[@wdijahah](https://github.com/wdijahah)** (scrypt_tokens) and the [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) CarPlay port | **DSP video**: the c64avc H.264 decoder for the DM642 and the L1 display route. Also the camera guard, iDrive and scroll-wheel keys, USB recovery, HmiMain profiles, DSP images and many ideas reimplemented here. The base of `aawifi` (wireless) |
 | **[@Wozzify](https://github.com/Wozzify)** | **Coding over USB**: [EWESB Coder](https://github.com/Wozzify/EWESB-Coder-Cic), a separate tool that codes the CIC (E-series) from a USB stick, including the `REMOTE_HMI` option the plugin menu needs |
 
 ## Code, profiles and translations
@@ -17,6 +17,9 @@ It would not work the way it does without the people below. Thank you!
 | [@dertechnikfrea](https://github.com/dertechnikfrea) | Base of the microphone, AA voice, voice button and autoconnect; C16A profile (E9x LCI); `hmi_profile.py` for other CIC software versions; voice and microphone docs |
 | pvalerio (SpoolStreet forum, Z4 E89) | Phone GPS from the CIC position, skip keys, Disconnect button, audio switch, focus recovery, first screen modes, DSP late-frame and low-delay fixes |
 | [@cars-done](https://github.com/cars-done) | E60 LCI support through HmiMain build profiles, left-hand-drive fix, full-screen settings |
+| [@fcischele](https://github.com/fcischele/bmw-cic-androidauto) | Stability fixes, Docker build, emulator, tests and project layout |
+| [@mjoliver](https://github.com/mjoliver/bmw-cic-androidauto) | The better AA Audio resampler |
+| [@orca-labs-sudo](https://github.com/orca-labs-sudo) | Russian plugin page |
 | [@patrus28](https://github.com/patrus28) | F10 profile (B1107-501-1123B) |
 | [@K2xan](https://github.com/K2xan) | F10 profile (B1107-501-1123Q) |
 | [@0lfu](https://github.com/0lfu) | Ideas for the menu in the CIC language, dropping the stale microphone backlog and compiler warnings |
@@ -52,6 +55,7 @@ And everyone else who opened an issue, sent logs or tried a build in their car.
 ## Third-party software
 
 * [mbed TLS](https://github.com/Mbed-TLS/mbedtls), Apache-2.0. See [NOTICE.md](NOTICE.md).
+* lwIP, BSD-3-Clause, and `aawifi`, GPL-3.0. See [its README](third_party/aawifi/AAWIFI-README.md).
 * c64avc, GPL-3.0. See [src/c64avc/LICENSE](src/c64avc/LICENSE).
 
 Someone missing? Open an issue or a pull request.

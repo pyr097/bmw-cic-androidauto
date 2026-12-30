@@ -1,6 +1,7 @@
 # USB and Android Auto
 
-`libcicaa.so` is the head unit side of wired Android Auto. The CIC has no AOA support of its
+`libcicaa.so` is the head unit side of Android Auto. This page is about the cable; over Wi-Fi the same session runs on the
+stream from `aawifi` (`src/libcicaa/aa_wifi.c`, [its README](../../third_party/aawifi/AAWIFI-README.md)). The CIC has no AOA support of its
 own, so this library **is** the AOA host: it talks to `io-usb` (`libusbdi.so.2`), switches the
 phone to accessory mode and then speaks the AA protocol over the resulting bulk pipes.
 
@@ -26,7 +27,8 @@ Two leftovers are handled explicitly:
 - **Phone stuck in an old session**: version answered, TLS not, and frames of the previous
   session still arriving. The library resets the phone's USB port and retries once.
 
-`aa_usb_open()` waits up to 30 s for a phone. This was reduced from 120 s so a **Connect**
+`aa_usb_open()` waits up to 30 s for a phone, or 60 s while wireless is on, plus up to 150 s while the Wi-Fi stick is
+still starting. This was reduced from 120 s so a **Connect**
 without a phone does not stay armed and connect by surprise later.
 
 ## Session stages
@@ -52,8 +54,8 @@ the handshake.
 - **Video** channel 3: H.264, 30 fps, geometry from `video.txt` (HD 1280x720 by default).
   See [video-dsp.md](video-dsp.md).
 - **Input** channel 1: rotary and DPAD key codes; touch is announced but unused.
-- **Sensor** channel 2: `DRIVING_STATUS` (parked). `NIGHT_DATA` is **not** announced, because
-  reporting "day" overrode the phone's automatic day/night setting.
+- **Sensor** channel 2: `DRIVING_STATUS` (parked) and `NIGHT_DATA` for the Day/Night choice. `NIGHT_DATA` is not announced
+  for **Auto (phone)**, nor for **Auto (car)** while the CIC's clock is not set: the phone then decides.
 - **Location** sensor 1: the CIC's dead-reckoning position, about 1 Hz, accuracy 10 m. It is
   sent only once video runs. The plugin reads `vehicle.location` from the RHMI data model and
   passes it as `CICAA_IN_LOCATION`; `gps.txt` with `off` disables it.
@@ -104,16 +106,20 @@ the log.
 Autoconnect is off by default (`autoconnect.on` is created by the plugin button). The policy
 is in `src/plugin/aa_autoconnect.h`:
 
-- **Boot gate:** no USB polling until the CIC has been up at least 30 s with 5 s of sampled
-  idle time, or 60 s regardless. Idle time is read from `procnto`'s idle thread through
+- **Boot gate:** no USB polling until the CIC has been up at least 30 s with 15 s of sampled
+  idle time (5 s after two minutes), or 60 s if idle time cannot be read. A manual Connect needs 5 s of calm. Nothing
+  starts by itself while the ignition is known to be off. Idle time is read from `procnto`'s idle thread through
   procfs.
 - **Stable candidate:** a phone generation must be seen for 2 s (6 s while recovering from a
   previous USB problem) before a Connect is queued.
 - **Cool-down:** after an automatic session, 5 s. Two automatic sessions that never showed a
   picture pause autoconnect until the phone is unplugged or Connect is pressed.
 - **Interrupted starts:** if the CIC is restarted during an automatic start, autoconnect
-  pauses. Unplugging the phone or pressing Connect clears it, so the setting being on always
+  pauses for that CIC start, and after a second one until Connect. Unplugging the phone, Connect or the Autoconnect switch
+  clears it, so the setting being on always
   means it can start again.
+- **Wi-Fi:** a phone that waits on `aawifi` counts as a candidate like one on the cable. After Exit on the phone it stays
+  off until Connect or a cable, because the phone comes back on the Wi-Fi at once.
 - **USB watcher failures:** a few retries 10 s apart, then once a minute; a transient
   `io-usb` outage never leaves autoconnect silently off.
 - **Manual override:** Connect resets the pause; Disconnect (`g_user_off`) stops autoconnect

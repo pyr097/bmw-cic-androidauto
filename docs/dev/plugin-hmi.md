@@ -1,6 +1,6 @@
 # Plugin and HMI
 
-The plugin is two shared objects and one page:
+The plugin is two shared objects and one page layout file:
 
 | File | Where | Role |
 |---|---|---|
@@ -37,9 +37,10 @@ Alternative HmiMains run from `/mnt/hbuser/*/ro` and read manifests from their o
 `ro/Plugins`; the installer copies the `.xml`/`.manifest` there too, while the `.so` stays on
 flash.
 
-## The plugin page
+## The plugin pages
 
-`AAPlugin.xml` defines one page with:
+`AAPlugin.xml` defines four pages: the plugin page (state 10), Day/Night (20), Settings (30) and Language (31). The
+plugin page has:
 
 | Control | Action |
 |---|---|
@@ -48,7 +49,8 @@ flash.
 | **AA Audio** | Radio button: BT Audio (default) or AA Audio (`aaaudio.on`) |
 | **Logging** | Creates/removes `logs.on`; everything is silent while it is off |
 | **Autoconnect** | Creates/removes `autoconnect.on`; off by default |
-| Status line | Connection progress, profile, audio mode and errors |
+| **Settings** | Opens the Settings page: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons. Each choice is a small file, see `src/common/aap_paths.h` |
+| Status line | Connection progress, current track and errors |
 
 The page is also reachable with **OPTION** while AA is on screen; AA keeps running in the
 background. The manifest's MOST connector id is `0` in the payload and is substituted by the
@@ -56,8 +58,8 @@ installer when a car needs `124`.
 
 ## Languages
 
-The page follows the CIC language (`mmi.language`): English, Spanish, German, French, Italian,
-Dutch, Portuguese and Polish. The English text in the code is the key; every visible string is
+The pages follow the CIC language (`mmi.language`) or the choice on the Language page (`lang.txt`): English, Spanish,
+German, French, Italian, Dutch, Portuguese, Polish and Russian. The English text in the code is the key; every visible string is
 translated through `aap_i18n.h`.
 
 - The CIC reports a numeric language code. Code 8 is Dutch on a C13 E9x; 18 is Polish.
@@ -77,7 +79,7 @@ handler and forwards:
 | Push | `DPAD_CENTER` |
 | 4 directions | `DPAD_UP/DOWN/LEFT/RIGHT` |
 | 2 | `BACK` |
-| MENU | leave the page; AA keeps running (fast switch) |
+| MENU | tap: AA home; held (650 ms): leave to the BMW main menu, AA keeps running (fast switch). `holdmenu.off` turns this off |
 | NAV / MEDIA / TEL | AA Maps / media / phone |
 | OPTION | plugin page |
 
@@ -91,7 +93,8 @@ installed on Connect, not at boot, and restored when the plugin is unloaded. Bui
 validated handler skip the hook.
 
 The steering-wheel voice button starts the Assistant; the plugin asks for the microphone
-before the phone opens channel 7 (see [audio.md](audio.md)).
+before the phone opens channel 7 (see [audio.md](audio.md)). While AA runs hidden, holding the button brings it back; a
+short press goes to BMW voice control when the button is let go (`holdvoice.off` turns this off).
 
 ## Display lifecycle
 
@@ -154,7 +157,7 @@ two automatic sessions that showed no picture. The plugin's Connect button alway
 ## Logging
 
 `logs.on` turns on `logs/plugin.log` (plugin), `logs/cicaa.log` (`libcicaa`),
-`logs/cicaalive.log` (video/DSP), `aadsp.log` (audio) and `l1*.log` (display). The log writer
+`logs/cicaalive.log` (video/DSP), `aawifi.log` (wireless), `aadsp.log` (audio) and `l1*.log` (display). The log writer
 is asynchronous and nothing is written while logging is off. The installer copies the logs to
 `AALOGS/<n>/` on the stick before it changes anything.
 

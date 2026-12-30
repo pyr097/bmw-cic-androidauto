@@ -15,15 +15,16 @@ Not installed yet? Start with the [installation guide](install.md).
 | **AA Audio** | Where the music comes from (off by default), see below |
 | **Logging** | Off by default. Only needed to [report a problem](troubleshooting.md#reporting-a-problem) |
 | **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in or on the Wi-Fi. Off by default; your choice is saved |
-| **Day/Night** | Android Auto's theme: **Auto (car)** follows the sun at the car's position (default), **Auto (phone)**, **Day** or **Night**. Auto (car) uses the car's clock |
 | **Settings** | See below |
+
+The last line shows the state of the connection, or the track that is playing.
 
 ## The Settings page
 
 | Setting | What it does | Default |
 |---|---|---|
 | **Language** | **Auto** (the CIC's, else English), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian | Auto |
-| **Day/Night** | Same choice as above | Auto (car) |
+| **Day/Night** | Android Auto's theme: **Auto (car)** follows the sun at the car's position and uses the car's clock, **Auto (phone)**, **Day** or **Night** | Auto (car) |
 | **Volume boost** | Off, +4.5 dB or +9 dB. AA Audio only; +9 dB can distort | Off |
 | **30 fps** | 30 pictures a second instead of 25 | Off |
 | **Wireless** | The TP-Link stick on or off | On |
