@@ -12,7 +12,9 @@ This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm3
 
 ## How it looks
 
-The plugin adds its pages to the CIC's own menu, under Multimedia → Android Auto.
+The plugin adds its pages to the CIC's own menu. Open **CD/Multimedia → Android Auto**:
+
+![CD/Multimedia menu with the Android Auto entry selected](docs/images/pages/menu.png)
 
 | Android Auto | Settings |
 |---|---|

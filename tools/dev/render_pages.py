@@ -36,16 +36,11 @@ def rows(items, x, first, on, fill):
     return "".join(o)
 
 
-def page(name, state, parent, parent_title, parent_on, on=(), select=0, first=0, status=""):
-    items = entries(state, status)
-    y = TOP + (select - first) * STEP
-    bar = 380 * min(1, ROWS / len(items))
-    by = 78 + (380 - bar) * (first / max(1, len(items) - ROWS))
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 520" font-family="Open Sans" font-weight="500">
+HEAD = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 520" font-family="Open Sans" font-weight="600">
 <defs>
-<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#30353d"/><stop offset=".5" stop-color="#3b4350"/><stop offset="1" stop-color="#4b5463"/></linearGradient>
-<linearGradient id="l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#23272e"/><stop offset="1" stop-color="#2f343d"/></linearGradient>
-<linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b665c"/><stop offset="1" stop-color="#34363a"/></linearGradient>
+<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14171d"/><stop offset=".5" stop-color="#1a1f28"/><stop offset="1" stop-color="#262d39"/></linearGradient>
+<linearGradient id="l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#101217"/><stop offset="1" stop-color="#191c23"/></linearGradient>
+<linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a463e"/><stop offset="1" stop-color="#1b1d21"/></linearGradient>
 <linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e8360"/><stop offset=".5" stop-color="#f3ebcd"/><stop offset="1" stop-color="#8e8360"/></linearGradient>
 <linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8edf4"/><stop offset="1" stop-color="#75808f"/></linearGradient>
 <radialGradient id="b" cy=".25"><stop offset="0" stop-color="#4c586a"/><stop offset=".7" stop-color="#0b0e13"/></radialGradient>
@@ -55,11 +50,40 @@ def page(name, state, parent, parent_title, parent_on, on=(), select=0, first=0,
 </defs>
 <rect width="1320" height="520" rx="26" fill="#08090b"/>
 <g transform="translate(20 20)" clip-path="url(#s)">
-<rect width="1280" height="480" fill="#50514e"/>
-<g fill="none" stroke="#a5a294" stroke-width="3" opacity=".7">{"".join(f'<path d="M0 {120+i*22}Q50 {112+i*22} 90 {150+i*20}"/>' for i in range(18))}</g>
-<g clip-path="url(#lc)"><rect width="460" height="480" fill="url(#l)"/><rect width="460" height="56" fill="url(#h)"/><path d="M66 58H420" stroke="#9aa3ad" stroke-width="2"/>
+<rect width="1280" height="480" fill="#1c1c1a"/>
+<g fill="none" stroke="#8d8468" stroke-width="3" opacity=".7">{"".join(f'<path d="M0 {120+i*22}Q50 {112+i*22} 90 {150+i*20}"/>' for i in range(18))}</g>'''
+NOTE = '<circle cx="{0}" cy="270" r="32" fill="#1a1d22" stroke="#efe6c6" stroke-width="4"/><path d="M{1} 284V258l20-5v26" fill="none" stroke="#efe6c6" stroke-width="4"/><circle cx="{2}" cy="284" r="6" fill="#efe6c6"/><circle cx="{3}" cy="279" r="6" fill="#efe6c6"/>'
+
+
+def draw(name, body):
+    subprocess.run(["rsvg-convert", "-o", str(OUT / f"{name}.png")], input=(HEAD + body + "</g></svg>").encode(), check=True)
+
+
+def menu(name, select):
+    """The CIC's own CD/Multimedia list, with the plugin's entry picked."""
+    y = TOP + select * STEP
+    edges = "M42 0Q104 240 52 480M860 0Q920 240 876 480M1050 0Q1110 240 1066 480"
+    draw(name, f'''<clipPath id="m"><path d="M42 0Q104 240 52 480H876Q920 240 860 0Z"/></clipPath>
+<path d="M860 0Q920 240 876 480H1280V0Z" fill="#15171c"/><path d="M1050 0Q1110 240 1066 480H1280V0Z" fill="#101216"/>
+<g clip-path="url(#m)"><rect width="930" height="480" fill="url(#r)"/><rect width="930" height="56" fill="url(#h)"/><path d="M66 58H920" stroke="#6f7782" stroke-width="2"/></g>
+<path d="{edges}" fill="none" stroke="url(#g)" stroke-width="7"/><path d="{edges}" fill="none" stroke="#efe6c6" stroke-width="3"/>
+<text x="150" y="40" font-size="31" fill="#fff">CD/Multimedia</text>
+{rows(MEDIA, 230, 0, ("Bluetooth (audio)",), "#fff")}
+<path d="M100 {290 if y > 270 else 240}L150 {y+27}H164" fill="none" stroke="#f0512c" stroke-width="3"/>
+<rect x="164" y="{y+2}" width="620" height="{STEP-6}" fill="none" stroke="#f0512c" stroke-width="4"/>
+<path d="M822 78Q840 270 826 458" fill="none" stroke="#f2f5f8" stroke-width="7"/>
+<circle cx="78" cy="270" r="55" fill="#a89a6c"/><circle cx="78" cy="270" r="51" fill="url(#k)"/><circle cx="78" cy="270" r="40" fill="url(#b)"/><path d="M58 263v14l-13-7zM98 263v14l13-7z" fill="#dfe6ee"/>
+{NOTE.format(896, 888, 883, 903)}''')
+
+
+def page(name, state, parent, parent_title, parent_on, on=(), select=0, first=0, status=""):
+    items = entries(state, status)
+    y = TOP + (select - first) * STEP
+    bar = 380 * min(1, ROWS / len(items))
+    by = 78 + (380 - bar) * (first / max(1, len(items) - ROWS))
+    draw(name, f'''<g clip-path="url(#lc)"><rect width="460" height="480" fill="url(#l)"/><rect width="460" height="56" fill="url(#h)"/><path d="M66 58H420" stroke="#6f7782" stroke-width="2"/>
 <text x="118" y="40" font-size="30" fill="#c9d6e8">{escape(parent_title)}</text>{rows(parent, 166, 0, parent_on, "#b9cbe4")}</g>
-<g clip-path="url(#rc)"><rect x="370" width="900" height="480" fill="url(#r)"/><rect x="370" width="900" height="56" fill="url(#h)"/><path d="M400 58H1260" stroke="#9aa3ad" stroke-width="2"/></g>
+<g clip-path="url(#rc)"><rect x="370" width="900" height="480" fill="url(#r)"/><rect x="370" width="900" height="56" fill="url(#h)"/><path d="M400 58H1260" stroke="#6f7782" stroke-width="2"/></g>
 <path d="M42 0Q104 240 52 480M380 0Q440 240 396 480M1220 0Q1262 240 1238 480" fill="none" stroke="url(#g)" stroke-width="7"/>
 <path d="M42 0Q104 240 52 480M380 0Q440 240 396 480M1220 0Q1262 240 1238 480" fill="none" stroke="#efe6c6" stroke-width="3"/>
 <text x="464" y="40" font-size="31" fill="#fff">Android Auto</text>
@@ -67,17 +91,17 @@ def page(name, state, parent, parent_title, parent_on, on=(), select=0, first=0,
 {rows(items, 494, first, on, "#fff")}
 <path d="M424 240L470 {y+27}H482" fill="none" stroke="#f0512c" stroke-width="3"/><circle cx="426" cy="238" r="5" fill="#f0512c"/>
 <rect x="482" y="{y+2}" width="680" height="{STEP-6}" fill="none" stroke="#f0512c" stroke-width="4"/>
-<path d="M1184 78Q1200 270 1186 458" fill="none" stroke="#6d7684" stroke-width="7"/>
+<path d="M1184 78Q1200 270 1186 458" fill="none" stroke="#3d4552" stroke-width="7"/>
 <svg x="1170" y="{by:.0f}" width="40" height="{bar:.0f}" viewBox="1170 {by:.0f} 40 {bar:.0f}"><path d="M1184 78Q1200 270 1186 458" fill="none" stroke="#f2f5f8" stroke-width="7"/></svg>
-<circle cx="412" cy="270" r="50" fill="url(#k)"/><circle cx="412" cy="270" r="40" fill="url(#b)"/><path d="M392 263v14l-13-7zM432 263v14l13-7z" fill="#dfe6ee"/>
-<circle cx="78" cy="270" r="32" fill="#1a1d22" stroke="#efe6c6" stroke-width="4"/><path d="M70 284V258l20-5v26" fill="none" stroke="#efe6c6" stroke-width="4"/><circle cx="65" cy="284" r="6" fill="#efe6c6"/><circle cx="85" cy="279" r="6" fill="#efe6c6"/>
+<circle cx="412" cy="270" r="55" fill="#a89a6c"/><circle cx="412" cy="270" r="51" fill="url(#k)"/><circle cx="412" cy="270" r="40" fill="url(#b)"/><path d="M392 263v14l-13-7zM432 263v14l13-7z" fill="#dfe6ee"/>
+{NOTE.format(78, 70, 65, 85)}
 <circle cx="1242" cy="262" r="23" fill="#1a1d22" stroke="#efe6c6" stroke-width="4"/><path d="M1231 262h22M1242 251v22" stroke="#efe6c6" stroke-width="5"/>
-</g></svg>'''
-    subprocess.run(["rsvg-convert", "-o", str(OUT / f"{name}.png")], input=svg.encode(), check=True)
+''')
 
 
 OUT.mkdir(parents=True, exist_ok=True)
 MAIN_ON, SET_ON = ("AA Audio", "Autoconnect"), ("Wireless", "Now Playing", "Hold voice: back to AA", "Hold MENU: BMW menu")
+menu("menu", 3)
 main, settings = entries("10"), entries("30")
 page("main", "10", MEDIA, "CD/Multimedia", ("Android Auto",), MAIN_ON, status="Now Playing: Artist - Song title")
 page("settings", "30", main, "Android Auto", MAIN_ON, SET_ON)
