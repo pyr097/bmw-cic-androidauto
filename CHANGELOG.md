@@ -1,5 +1,9 @@
 # Changelog
 
+## Next release
+
+- The Language page lists Russian as `Russian`, in letters that every CIC can show.
+
 ## 1.1.4-rc8-wifi6 (combined build)
 
 - Holding the voice button while Android Auto runs in the background no longer opens BMW voice control first. A short

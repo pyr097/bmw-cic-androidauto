@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/images/pages"
-NAMES = {"Espanol": "Español", "Francais": "Français", "Portugues": "Português", "Russian": "Русский"}  # as kLangName
+NAMES = {"Espanol": "Español", "Francais": "Français", "Portugues": "Português"}  # as kLangName
 VALUES = {"Language": "Auto", "Day/Night": "Auto (car)", "Volume boost": "Off"}
 STATES = {s.get("id"): s for s in ET.parse(ROOT / "src/plugin/AAPlugin.xml").getroot().iter("hmiState")}
 ROWS, TOP, STEP = 7, 74, 56  # lines the CIC shows at once

@@ -2351,7 +2351,7 @@ enum { LANG_CHOICES = 10 };                   /* Auto + every column of aap_i18n
 static const int kLangs[LANG_CHOICES] = {-1, AAP_EN, AAP_ES, AAP_IT, AAP_DE, AAP_FR, AAP_NL, AAP_PT, AAP_PL, AAP_RU};
 static const char* const kLangCode[LANG_CHOICES] = {0, "en", "es", "it", "de", "fr", "nl", "pt", "pl", "ru"};
 static const char* const kLangName[LANG_CHOICES] = {"Auto", "English", "Espa\xc3\xb1ol", "Italiano", "Deutsch",
-    "Fran\xc3\xa7" "ais", "Nederlands", "Portugu\xc3\xaas", "Polski", "\xd0\xa0\xd1\x83\xd1\x81\xd1\x81\xd0\xba\xd0\xb8\xd0\xb9"};
+    "Fran\xc3\xa7" "ais", "Nederlands", "Portugu\xc3\xaas", "Polski", "Russian"};
 static int lang_choice() {                     /* index into kLangs, 0 = Auto */
     char c[2] = {0, 0};
     int f = open(AAP_LANG_TXT, O_RDONLY);
