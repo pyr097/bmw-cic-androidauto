@@ -10,6 +10,18 @@ This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm3
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
 
+## How it looks
+
+The plugin adds its pages to the CIC's own menu, under Multimedia → Android Auto.
+
+| Android Auto | Settings |
+|---|---|
+| ![Android Auto page: Connect, Disconnect, AA Audio, Logging, Autoconnect, Settings and the current track](docs/images/pages/main.png) | ![Settings page: Language, Day/Night, Volume boost, 30 fps, Wireless, Now Playing, Hold voice](docs/images/pages/settings.png) |
+| **Settings, scrolled down** | **Language** |
+| ![The rest of the Settings page: Hold MENU and the hint to reconnect](docs/images/pages/settings-more.png) | ![Language page: Auto, English, Español, Italiano, Deutsch, Français, Nederlands and more](docs/images/pages/language.png) |
+
+Drawings, not photos. The look differs a little between CIC versions.
+
 ## Who made what
 
 | Who | What this fork has from them |
