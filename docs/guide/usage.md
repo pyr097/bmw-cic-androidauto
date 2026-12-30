@@ -6,7 +6,7 @@ Not installed yet? Start with the [installation guide](install.md).
 
 **Multimedia → Android Auto** opens it:
 
-![Android Auto page: Connect, AA Audio, Logging, Autoconnect and the status line](../images/install/plugin-page.svg)
+![Android Auto page: Connect, AA Audio, Logging, Autoconnect, Settings and the status line](../images/install/plugin-page.svg)
 
 | Entry | What it does |
 |---|---|

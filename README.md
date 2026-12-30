@@ -10,6 +10,17 @@ This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm3
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
 
+## How it looks
+
+| | |
+|---|---|
+| ![The plugin page: Connect, Disconnect, AA Audio, Logging, Autoconnect, Settings and the current track](docs/images/pages/main.svg) | ![The Settings page: language, Day/Night, volume boost, 30 fps, wireless, now playing and held buttons](docs/images/pages/settings.svg) |
+| **Plugin page**, under Multimedia → Android Auto | **Settings** |
+| ![The Language page: Auto and nine languages](docs/images/pages/language.svg) | ![The Settings page in Italian](docs/images/pages/settings-it.svg) |
+| **Language** | **Settings in Italian** |
+
+Drawings of the plugin's own pages, not photos: the CIC shows them in its own colours and fonts.
+
 ## Who made what
 
 | Who | What this fork has from them |
