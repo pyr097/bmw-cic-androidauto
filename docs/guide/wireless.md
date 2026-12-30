@@ -10,7 +10,7 @@
 | Stick | |
 |---|---|
 | TP-Link **Archer T2UB Nano** | The one this was made for |
-| TP-Link **Archer T600UB Nano** | Same chip and USB id (`2357:013c`); confirmed by others with wireless CarPlay |
+| TP-Link **Archer T600UB Nano** | Same chip and USB id (`2357:013c`); tested with wireless Android Auto and wireless CarPlay |
 | Other RTL8821CU sticks with Bluetooth (`0bda:c820`) | Accepted by the driver, results vary |
 
 Not the T2U Nano (no Bluetooth) and not the TX10UB Nano (another chip).
