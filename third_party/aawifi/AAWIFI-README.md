@@ -8,6 +8,13 @@ Status: 0.1 ran in a car once (24.12.2026, E9x LCI, CIC C16A): Bluetooth, the Wi
 point, WPA2 and the phone's TCP connection worked; the Android Auto session did not start.
 0.2 changed that.
 
+## Changes in 0.5
+
+- `wireless/ap_mlme.*`, `wireless/ap_wpa2.*` as in bmw-cic-mmi's release 2026.12.19 (bc395d98): an unanswered WPA2
+  handshake message is sent again, up to four times, then the phone is deauthenticated; the reason a phone gives for
+  leaving is logged.
+- `bt/bt_sdp.c`: nested service replies are followed eight levels deep at most (zedspeirs-main/bmw-cic-mmi, part of 562b824).
+
 ## Changes in 0.4
 
 - lwIP's timers and receive timeouts wait on CLOCK_MONOTONIC on the CIC too (`lwip_port/sys_arch.c`). Before, a CIC

@@ -1,7 +1,7 @@
 AAP/aawifi: GPL-3.0, built from AAWIFI-SOURCE.zip (see AAWIFI-README.md and AAWIFI-LICENSE.txt), based on
 the CarPlay port https://github.com/wdijahah/bmw-cic-mmi, tag 2026.12.19-pr2
 (commit 63fe5dd98dd4b8541e465d3bde2a0494231d7f43), cpl/ (GPL-3.0). From 0.3 with its commits 35583110, 39e26192
-(USB driver) and 54bc94ac (SDP). lwIP: commit 77dcd25 (BSD-3-Clause, third_party/lwip/COPYING). The name is "BMW AA".
+(USB driver) and 54bc94ac (SDP), from 0.5 with the WPA2 changes of its release 2026.12.19. lwIP: commit 77dcd25 (BSD-3-Clause, third_party/lwip/COPYING). The name is "BMW AA".
 AAP/fw/*.bin: Realtek firmware for the TP-Link Archer T2UB Nano (RTL8821CU), from that project's release
 cic_install-2026.12.16.zip, licence in LICENCE.rtlwifi-firmware.txt.
 This package contains no CarPlay.

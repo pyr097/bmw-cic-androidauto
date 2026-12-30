@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.4-rc8-wifi8 (combined build)
+
+`aawifi` 0.5, with fixes from the CarPlay port:
+
+- Wi-Fi sign-in: a message the phone does not answer is sent again after a second, four times in all. Before, one lost
+  message could leave the phone waiting. A phone that never answers is sent away and can start over
+  ([wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), release 2026.12.19).
+- The log says why a phone left the Wi-Fi (same source).
+- A Bluetooth service reply nested too deep is refused
+  ([zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi)).
+
 ## 1.1.4-rc8-wifi7 (combined build)
 
 - The Language page lists Russian as `Russian`, in letters that every CIC can show.

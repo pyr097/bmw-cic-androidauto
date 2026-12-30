@@ -33,7 +33,7 @@
 #include "wireless/cp_wireless.h"
 
 #define TAG "aawifi"
-#define AW_VERSION "aawifi 0.4 (BMW AA)"
+#define AW_VERSION "aawifi 0.5 (BMW AA)"
 #define AW_NAME "BMW AA"                     /* Bluetooth name and Wi-Fi SSID */
 #define AW_DIR "/mnt/hbdebug/aap"
 #define AW_STATE_DIR AW_DIR "/aawifi.d"      /* paired phones, Wi-Fi password, EFUSE copy (aawifi itself is the program) */

@@ -5,7 +5,7 @@ extra box: it is a plugin that runs on the CIC itself and works with the iDrive 
 the speakers and the car's microphone.
 
 This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto), version
-`1.1.4-rc8-wifi7`. It is not an official release.
+`1.1.4-rc8-wifi8`. It is not an official release.
 
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
@@ -34,6 +34,7 @@ Drawings, not photos. The look differs a little between CIC versions.
 | [mjoliver](https://github.com/mjoliver/bmw-cic-androidauto) | The better AA Audio resampler |
 | [wdijahah and bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) | Video decoder base, display route, many CIC techniques, and the base of `aawifi` |
 | [VelvetyWhite (Emilian Covrig)](https://github.com/VelvetyWhite/bmw-cic-androidauto) | Notes on wireless Android Auto: answering the phone's pings over Bluetooth |
+| [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi) | Limit on nested Bluetooth service replies |
 | [Wozzify](https://github.com/Wozzify/EWESB-Coder-Cic) | EWESB Coder, for coding the CIC over USB |
 
 Many more people contributed code, translations and car tests: see [CREDITS.md](CREDITS.md).
