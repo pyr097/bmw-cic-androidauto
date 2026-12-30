@@ -5,8 +5,15 @@
 > worked, but Android Auto did not start. aawifi 0.2 changes that and is not confirmed in a car yet. The cable works as
 > before.
 
-**You need** a TP-Link **Archer T2UB Nano** (Realtek RTL8821CU, USB id `2357:....`): Wi-Fi and Bluetooth on one stick.
-Other models do not work, also not the T2U Nano without Bluetooth.
+**You need** a stick with Wi-Fi **and Bluetooth** on the Realtek **RTL8821CU** chip:
+
+| Stick | |
+|---|---|
+| TP-Link **Archer T2UB Nano** | The one this was made for |
+| TP-Link **Archer T600UB Nano** | Same chip and USB id (`2357:013c`); confirmed by others with wireless CarPlay |
+| Other RTL8821CU sticks with Bluetooth (`0bda:c820`) | Accepted by the driver, results vary |
+
+Not the T2U Nano (no Bluetooth) and not the TX10UB Nano (another chip).
 
 ## First time
 
@@ -36,6 +43,7 @@ Turn on **Logging** and restart the CIC. Try again, then plug in the install sti
 |---|---|
 | no file | aawifi did not run: see `aawifi` in `plugin.log` and in `AASETTINGS.TXT` |
 | `waiting for the TP-Link dongle` | Stick not found: other model, or the port has no power |
+| `still in 0bda:1a2b CD-ROM mode` | The stick starts as a CD-ROM and is being switched over: wait up to 2 minutes. If it stays, plug it in again |
 | `Wi-Fi/Bluetooth start failed at` | Firmware or stick; it is tried again every 10 s |
 | `access point sent` and nothing after | The phone did not join the Wi-Fi (5 GHz, channel 36) |
 | `phone connected to Android Auto's port` | Wi-Fi is fine: the rest is in `cicaa.log`, lines with `WIFI` |

@@ -58,6 +58,8 @@ int main(void) {
     fclose(fopen(AW_ON_FILE, "w")); assert(aa_wifi_token() == (AA_WIFI_TOKEN | 5));
     publish(getpid(), AW_ST_CLAIMED, 5); assert(!aa_wifi_token());
     publish(getpid(), AW_ST_NONE, 5); assert(!aa_wifi_token() && aa_wifi_open(lg, &t) == -1 && !attached);
+    assert(!aa_wifi_starting()); publish(getpid(), AW_ST_STARTING, 5); assert(aa_wifi_starting() && !aa_wifi_token());
+    publish(0x3ffffff, AW_ST_STARTING, 5); assert(!aa_wifi_starting());
     publish(0x3ffffff, AW_ST_READY, 5); assert(!aa_wifi_token());                            /* left by one that is gone */
     fclose(fopen(AW_IPC_FILE, "w")); assert(!aa_wifi_token());
     publish(getpid(), AW_ST_READY, 6); attach_fails = 1; refuse = 2;                          /* a new connection meanwhile */

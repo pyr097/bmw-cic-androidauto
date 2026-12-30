@@ -22,6 +22,8 @@ code = r"""
 static int g_iousb_down; static unsigned g_try;
 #define aa_iousb_start(l) 0
 #define aa_wifi_token() 0
+#define aa_wifi_starting() 0
+#define AA_WIFI_START_S 150
 #define AA_USB_NO_POWER (-5)
 typedef struct {struct {unsigned vendor,device;} ident;} usbd_device_instance_t;
 typedef struct {int n;void *i,*r,*e;} usbd_funcs_t;

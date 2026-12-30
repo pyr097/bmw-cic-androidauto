@@ -33,8 +33,8 @@ static const char *number(const char *p, unsigned long *v)
     return p;
 }
 /* AW_IPC_FILE, "<pid> <chid> <state> <generation>". Also from HmiMain's HMI thread: reads a RAM file, sends nothing.
- * 1: a phone waits. A file left by an aawifi that is gone does not count. */
-static int waiting(int *pid, int *chid, unsigned *gen)
+ * 1: that file says `state`. One left by an aawifi that is gone does not count. */
+static int in_state(unsigned long state, int *pid, int *chid, unsigned *gen)
 {
     char b[64];
     const char *p = b;
@@ -48,9 +48,16 @@ static int waiting(int *pid, int *chid, unsigned *gen)
     if (n <= 0) return 0;
     b[n] = 0;
     for (i = 0; i < 4; ++i) if (!(p = number(p, &v[i]))) return 0;
-    if (v[2] != AW_ST_READY || !v[0] || kill((pid_t)v[0], 0) != 0) return 0;
+    if (v[2] != state || !v[0] || kill((pid_t)v[0], 0) != 0) return 0;
     *pid = (int)v[0]; *chid = (int)v[1]; *gen = (unsigned)v[3];
     return 1;
+}
+static int waiting(int *pid, int *chid, unsigned *gen) { return in_state(AW_ST_READY, pid, chid, gen); }
+int aa_wifi_starting(void)
+{
+    int pid, chid;
+    unsigned gen;
+    return in_state(AW_ST_STARTING, &pid, &chid, &gen);
 }
 int aa_wifi_token(void)
 {

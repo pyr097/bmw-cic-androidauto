@@ -1628,7 +1628,12 @@ static void resume_hidden_aa() {
     if (g_parked) { g_park_want = 0; auto_request(0); }      /* park_tick shows it and opens its page */
     else connect_aa(g_app, 0);
 }
+static void ptt_release(void* self);
+static volatile int g_ptt_taken = 0;                 /* this press of the voice button brought AA back */
+static volatile unsigned long g_ptt_release_ms = 0;  /* voice button taps passed on to the CIC: their releases are due since */
+#define PTT_TAP_MS 120UL
 static void aux_tick() {
+    if (g_ptt_release_ms && (long)((unsigned long)mono_ms() - g_ptt_release_ms) >= (long)PTT_TAP_MS) ptt_release(0);
     if (g_resume_want) resume_hidden_aa();
     if (g_auto_unmark) { g_auto_unmark = 0; auto_clear_marks(); }   /* before a new start sets its own mark */
     if (g_clamp_read) { g_clamp_read = 0; g_step = "ignition"; clamp_read(); }
@@ -1853,10 +1858,10 @@ static void* aux_thread(void*) {
             const unsigned long vd = g_voice_down_ms;
             if (vd) {
                 if (d || !g_aa_polling || g_cam_view) g_voice_down_ms = 0;
-                else if (t_now - vd >= VOICE_HOLD_MS) { g_voice_down_ms = 0; g_resume_want = 1; }
+                else if ((long)(t_now - vd) >= (long)VOICE_HOLD_MS) { g_ptt_taken = 1; g_voice_down_ms = 0; g_resume_want = 1; }
             }
         }
-        iba_queue((g_aux_job_connect || g_auto_unmark || speech_needs_tick() || dsess_dirty() || g_dsess_reclaim || g_resume_want) ? TASK_AUX : 0);
+        iba_queue((g_aux_job_connect || g_auto_unmark || speech_needs_tick() || dsess_dirty() || g_dsess_reclaim || g_resume_want || g_ptt_release_ms) ? TASK_AUX : 0);
         watch.poll((unsigned)mono_ms());
         wifi.poll((unsigned)mono_ms());
         job_watch();
@@ -2166,6 +2171,7 @@ static const char* startup_step(const char* aa, bool picture, bool music, bool d
     if (music) return "Preparing music 70%";
     if (str_eq(aa, "AA: session active") || status_prefix(aa, "AA: video ")) return "Preparing video 50%";
     if (str_eq(aa, "starting...")) return "Starting AA 10%";
+    if (str_eq(aa, "AA: Wi-Fi stick starting")) return "Starting Wi-Fi stick 15%";
     if (str_eq(aa, "Waiting for phone on USB...") || status_prefix(aa, "AA: connect the phone ("))
         return waiting_text();
     return "Connecting phone 30%";
@@ -2702,10 +2708,11 @@ static int key_hook_panel(void* self, void* msg) { return key_hook(1, self, msg)
 typedef void (*PttValid)(void*, int);
 typedef int (*PttDecode)(void*, void*, int);
 static unsigned long* g_ptt_slot = 0;
-static unsigned long g_ptt_orig = 0, g_ptt_valid = 0, g_ptt_dec = 0;
+typedef void (*PttNotify)(void*, void*);
+static unsigned long g_ptt_orig = 0, g_ptt_valid = 0, g_ptt_dec = 0, g_ptt_notify = 0;
 /* Resolve the five SH4 calls by their arguments, not a firmware-specific
  * hash or fixed literal addresses. Reject ambiguous or incomplete handlers. */
-static bool ptt_resolve(const unsigned short* code, unsigned base, unsigned& valid, unsigned& decode) {
+static bool ptt_resolve(const unsigned short* code, unsigned base, unsigned& valid, unsigned& decode, unsigned* notify = 0) {
     // Build 84 loads the three large member offsets from a literal pool.
     // Check the status branch, call sites, offsets and all five destinations.
     if (base == 0x088a72bcU) {
@@ -2724,7 +2731,7 @@ static bool ptt_resolve(const unsigned short* code, unsigned base, unsigned& val
             const unsigned short* w = code + 0xc0/2 + j*2;
             if (base + sites[j] + 6 + w[0] + ((unsigned)w[1] << 16) != targets[j]) return false;
         }
-        valid = targets[0]; decode = targets[1]; return true;
+        valid = targets[0]; decode = targets[1]; if (notify) *notify = targets[3]; return true;
     }
     static const unsigned short pattern[] = {
         0xd000,0x0003,0xe500,0x6483,0x6593,0x757c,0xd000,0x0003,0xe603,
@@ -2757,29 +2764,98 @@ static bool ptt_resolve(const unsigned short* code, unsigned base, unsigned& val
         if (j != 26 || n != 5 || targets[0] != targets[2] || targets[3] != targets[4] ||
             targets[0] == targets[1] || targets[0] == targets[3] || targets[1] == targets[3]) continue;
         if (found) return false;
-        valid = targets[0]; decode = targets[1]; found = true;
+        valid = targets[0]; decode = targets[1]; if (notify) *notify = targets[3]; found = true;
     }
     return found;
 }
-/* Holding the voice button brings a hidden AA back (Settings page). The press itself stays BMW's: the CIC's handler
- * runs as always, the hook only reads the value afterwards; aux_thread sees a press older than VOICE_HOLD_MS. */
+/* Holding the voice button brings a hidden AA back (Settings page). BMW voice control starts at the press, so while AA
+ * runs hidden the press is kept back from it (car 2026-12-30: the BMW assistant opened, then AA came back). Let go within
+ * VOICE_HOLD_MS: the CIC gets the press, and its release PTT_TAP_MS later, by the calls of its own handler. Held: it never
+ * hears of it. Each of the proxy's instances (3) gets every message and is kept back on its own. */
+enum { PTT_IDLE = 0, PTT_KEPT, PTT_RELEASE };           /* KEPT: pressed, not passed on; RELEASE: passed on, release due */
+static struct { void* self; int state; } g_ptt_inst[8];
+static int* ptt_value(void* self) { return (int*)((char*)self + (g_ptt_orig == 0x088a72bcUL ? 0x1b4 : 124)); }
+/* What the CIC's handler does after reading the value: tells the proxy's two listener lists. */
+static void ptt_tell(void* self) {
+    const bool b84 = g_ptt_orig == 0x088a72bcUL;
+    ((PttNotify)g_ptt_notify)((char*)self + (b84 ? 0x120 : 0x50), self);
+    ((PttNotify)g_ptt_notify)((char*)self + (b84 ? 0x174 : 0x70), self);
+}
+static int ptt_slot_of(void* self, bool add) {
+    int k, idle = -1;
+    for (k = 0; k < 8; ++k) {
+        if (g_ptt_inst[k].state && g_ptt_inst[k].self == self) return k;
+        if (!g_ptt_inst[k].state && idle < 0) idle = k;
+    }
+    if (add && idle >= 0) g_ptt_inst[idle].self = self;
+    return add ? idle : -1;
+}
+static bool ptt_any(int state) {
+    for (int k = 0; k < 8; ++k) if (g_ptt_inst[k].state == state) return true;
+    return false;
+}
+/* HMI thread: the releases that belong to passed-on taps; one instance, or all (0). */
+static void ptt_release(void* self) {
+    for (int k = 0; k < 8; ++k) {
+        if (g_ptt_inst[k].state != PTT_RELEASE || (self && g_ptt_inst[k].self != self)) continue;
+        g_ptt_inst[k].state = PTT_IDLE;
+        *ptt_value(g_ptt_inst[k].self) = 0;
+        ptt_tell(g_ptt_inst[k].self);
+    }
+    if (!ptt_any(PTT_RELEASE)) g_ptt_release_ms = 0;
+}
+static bool ptt_hold_on() {
+    return g_ptt_notify && g_aa_polling && !g_live_disp && !g_cam_view && !file_exists(AAP_HOLDVOICE_OFF);
+}
+/* A message for an instance that is kept back, or that starts to be. */
+static int ptt_kept(void* self, void* msg) {
+    ptt_release(self);                                    /* a new message before the last tap's release went out */
+    ((PttValid)g_ptt_valid)(self, 0);
+    if (!((PttDecode)g_ptt_dec)(msg, ptt_value(self), 3)) return 0;
+    ((PttValid)g_ptt_valid)(self, 1);
+    const int v = *ptt_value(self);
+    int k = ptt_slot_of(self, false);
+    if (v == 1) {
+        if (k >= 0) return 1;                             /* repeated, also after AA came back: not for the Assistant */
+        const bool first = !ptt_any(PTT_KEPT);
+        k = ptt_slot_of(self, true);
+        if (k < 0) { ptt_tell(self); return 1; }
+        g_ptt_inst[k].state = PTT_KEPT;
+        if (first) { g_ptt_taken = 0; g_voice_down_ms = (unsigned long)mono_ms() | 1UL; alog("voice button down (AA hidden)"); }
+        return 1;
+    }
+    if (k < 0) { ptt_tell(self); return 1; }              /* nothing kept back: as the CIC's handler */
+    g_ptt_inst[k].state = PTT_IDLE;
+    const unsigned long down = g_voice_down_ms;
+    if (down) {                                           /* the first instance's release decides */
+        g_voice_down_ms = 0;
+        if ((long)((unsigned long)mono_ms() - down) >= (long)VOICE_HOLD_MS)   /* down | 1 can be 1 ms ahead */ { g_ptt_taken = 1; g_resume_want = 1; }
+        else if (!g_ptt_taken && !g_live_disp) alog("voice button tap -> BMW voice control");
+    }
+    if (g_ptt_taken || g_live_disp) return 1;
+    *ptt_value(self) = 1;
+    ptt_tell(self);
+    if (pthread_self() == g_iba_tid) {
+        g_ptt_inst[k].state = PTT_RELEASE;
+        if (!g_ptt_release_ms) g_ptt_release_ms = (unsigned long)mono_ms() | 1UL;
+    } else {
+        *ptt_value(self) = v;
+        ptt_tell(self);
+    }
+    return 1;
+}
 static int ptt_hook(void* self, void* msg) {
-    if (((unsigned char*)msg)[8] != 12 || !g_live_disp || !g_aa_input || !g_aa_busy || !g_aa_busy()) {
-        const bool status = ((unsigned char*)msg)[8] == 12;
+    const bool status = ((unsigned char*)msg)[8] == 12;
+    if (status && (ptt_slot_of(self, false) >= 0 || ptt_hold_on())) return ptt_kept(self, msg);
+    if (!status || !g_live_disp || !g_aa_input || !g_aa_busy || !g_aa_busy()) {
         int rc = ((MsgHandler)g_ptt_orig)(self, msg);
-        if (status && rc) {
-            int v = *(const int*)((const char*)self + (g_ptt_orig == 0x088a72bcUL ? 0x1b4 : 124));
-            if (v != 1) g_voice_down_ms = 0;
-            else if (!g_voice_down_ms && g_aa_polling && !g_live_disp && !g_cam_view && !file_exists(AAP_HOLDVOICE_OFF))
-                g_voice_down_ms = (unsigned long)mono_ms() | 1UL;
-        }
+        if (status && rc && g_aa_polling && *ptt_value(self) == 1) alog_val("voice button -> BMW voice control, AA shown", g_live_disp);
         return rc;
     }
     ((PttValid)g_ptt_valid)(self, 0);
-    char* value = (char*)self + (g_ptt_orig == 0x088a72bcUL ? 0x1b4 : 124);
-    if (!((PttDecode)g_ptt_dec)(msg, value, 3)) return 0;
+    if (!((PttDecode)g_ptt_dec)(msg, ptt_value(self), 3)) return 0;
     ((PttValid)g_ptt_valid)(self, 1);
-    int v = *(int*)value, prev = g_ptt_state;
+    int v = *ptt_value(self), prev = g_ptt_state;
     g_ptt_state = v;
     if (v == 1 && prev != 1) {                         /* 1 = pressed, 0 = released */
         if (g_aa_speech_want && !g_aa_speech_want()) {
@@ -2796,11 +2872,11 @@ static void ptt_install(void* self) {
     unsigned long* vt = self ? (unsigned long*)dlsym(self, "_ZTVN22CPxyControlElementsMFL11CPTTButton1E") : 0;
     unsigned long* slot = vt ? vt + 8 : 0;
     unsigned long fn = slot ? *slot : 0;
-    unsigned valid = 0, dec = 0;
+    unsigned valid = 0, dec = 0, tell = 0;
     int ok = fn >= 0x08040000UL && fn <= 0x091ffe00UL && !(fn & 1) &&
              (iba_b0909() == (fn == 0x088a72bcUL)) &&
-             ptt_resolve((const unsigned short*)fn, fn, valid, dec);
-    if (ok) { g_ptt_orig = fn; g_ptt_valid = valid; g_ptt_dec = dec; g_ptt_slot = slot; *slot = (unsigned long)&ptt_hook; }
+             ptt_resolve((const unsigned short*)fn, fn, valid, dec, &tell);
+    if (ok) { g_ptt_orig = fn; g_ptt_valid = valid; g_ptt_dec = dec; g_ptt_notify = tell; g_ptt_slot = slot; *slot = (unsigned long)&ptt_hook; }
     alog_val("keys voice button hook", ok);
 }
 
@@ -3136,7 +3212,7 @@ static void keys_install() {
 }
 static void keys_restore() {
     for (int k = 0; k < 2; ++k) if (g_kh[k].slot) { *g_kh[k].slot = g_kh[k].orig; g_kh[k].slot = 0; }
-    if (g_ptt_slot) { *g_ptt_slot = g_ptt_orig; g_ptt_slot = 0; }
+    if (g_ptt_slot) { ptt_release(0); *g_ptt_slot = g_ptt_orig; g_ptt_slot = 0; }
     roller_restore();
     tui_key_restore();
 }

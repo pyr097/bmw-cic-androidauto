@@ -7,6 +7,8 @@ use requires prior written permission from josemalm32.
 
 Third-party components
 ----------------------
+* lwIP (https://github.com/lwip-tcpip/lwip), commit 77dcd25, BSD-3-Clause, the used files in third_party/lwip
+  (unmodified): part of `aawifi` only.
 * mbed TLS 3.6.7 (https://github.com/Mbed-TLS/mbedtls), Apache License 2.0,
   included as a git submodule in third_party/mbedtls (unmodified). At build time
   patches/mbedtls-3.6.7-x509-utc-offset.patch is applied to a copy of

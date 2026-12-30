@@ -24,6 +24,8 @@ code = r"""
 #define REALTEK_VID 0x0bda
 #define AA_USB_WIFI (-6)
 static int wifi_token; static int aa_wifi_token(void) { return wifi_token; }
+#define AA_WIFI_START_S 150
+static int wifi_starting; static int aa_wifi_starting(void) { if (wifi_starting > 0) { --wifi_starting; return 1; } return wifi_starting; }
 #define AA_USB_WAS_RESET (-4)
 #define AA_USB_NO_POWER (-5)
 static int g_reset_tried, g_ctl_silent;
@@ -59,7 +61,7 @@ static void ins(void) {} static void rem(void) {}
 static void take_bus(void) {}
 static void lg(const char *f, ...) {}
 static void st(const char *s) {}
-static void sleep(int s) {}
+static int slept; static void sleep(int s) { slept += s; }
 static int usleep(int u) { return 0; }
 static void usbd_disconnect(void *h) {}
 static int usbd_hcd_info(void *h, usbd_hcd_info_t *i) { return -1; }
@@ -95,7 +97,12 @@ int main(void) {
     /* the Wi-Fi stick is never asked for AOA; a phone waiting on Wi-Fi is taken */
     g_conn = 0; g_ninst = 1; phone_at = 5; asked[0] = 0; g_inst[0].ident.vendor = 0x2357;
     assert(aa_usb_open(lg, st, 3, &t) == -2 && !asked[0]);
-    wifi_token = 0x40000001; g_conn = 0;
+    /* the time the Wi-Fi stick needs to start does not count, but it is not waited for without end */
+    g_conn = 0; wifi_starting = 40; slept = 0;
+    assert(aa_usb_open(lg, st, 3, &t) == -2 && !wifi_starting && slept >= 43 && slept <= 45);
+    g_conn = 0; wifi_starting = -1; slept = 0;
+    assert(aa_usb_open(lg, st, 3, &t) == -2 && slept >= 153 && slept <= 155);
+    wifi_starting = 0; wifi_token = 0x40000001; g_conn = 0;
     assert(aa_usb_open(lg, st, 3, &t) == AA_USB_WIFI && !asked[0]);
     /* cable first; some other USB device that is no phone does not keep Wi-Fi out */
     g_conn = 0; g_ninst = 1; phone_at = 0; g_inst[0].ident.vendor = 0x1234;

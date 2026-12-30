@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.4-rc8-wifi6 (combined build)
+
+- Holding the voice button while Android Auto runs in the background no longer opens BMW voice control first. A short
+  press there still does, now when the button is let go. With Android Auto on the screen the button is Google's, as before.
+
+## 1.1.4-rc8-wifi5 (combined build)
+
+- `aawifi` 0.3, with three fixes from [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)'s development branch:
+  - A Wi-Fi stick that starts as a CD-ROM is switched over also when the CIC took it first, and again if it did not
+    react the first time (#256, #339 there). This can take up to 2 minutes.
+  - A damaged length in a Bluetooth service answer is refused (#296 there).
+- Connect does not count the time the Wi-Fi stick needs to start, and shows `Starting Wi-Fi stick`.
+- Switching Wireless off also ends the wait for a stick that is still starting.
+- `aawifi` is compiled by `tools/build/build.py` like the rest. lwIP's sources are in `third_party/lwip`.
+
 ## 1.1.4-rc8-wifi4 (combined build)
 
 - Language: Dutch, Portuguese, Polish and Russian added to the Settings page. Auto follows the CIC again for every

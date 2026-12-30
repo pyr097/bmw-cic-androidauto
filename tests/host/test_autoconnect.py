@@ -41,6 +41,8 @@ static void speech_apply(){}
 static void dsess_apply(){}
 /* a held voice button: covered by test_held_keys.py */
 static volatile int g_resume_want; static void resume_hidden_aa(){g_resume_want=0;}
+#define PTT_TAP_MS 120UL
+static volatile unsigned long g_ptt_release_ms; static void ptt_release(void*){}
 #define iba_queue(job) ((void)0)
 static int idle(){return pressure ? 1 : now/2;}
 static int watch(int arm){if(arm==1)++watch_calls;return arm?token:0;}

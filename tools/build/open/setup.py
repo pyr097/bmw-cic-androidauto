@@ -71,6 +71,7 @@ def main():
         script(name, CC.replace('@X@', tool).replace('@COMMON@', common).replace('@LANG@', lang)
                .replace('@LINK@', LINK).replace('@DIR@', str(out)))
     script('ntosh-as', f'#!/bin/sh\nexec {CROSS}as "$@"\n')
+    script('ntosh-ar', f'#!/bin/sh\nexec {CROSS}ar "$@"\n')
     script('ntosh-strip', STRIP.replace('@X@', CROSS))
     script('ntosh-ld', f'#!/bin/sh\nexec {CROSS}ld {LINK.replace("-Wl,-z,", "-z ").replace("-Wl,", "")} -T {out}/shared.ld "$@"\n')
     # Static constructors: Momentics' link of the plugin leaves them out (no DT_INIT), and AAPlugin's only set zeros.

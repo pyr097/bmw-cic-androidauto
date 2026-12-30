@@ -5,8 +5,18 @@ aawifi is a separate program for the BMW CIC (QNX 6.3.2, SH4). It drives the TP-
 The Android Auto session itself still runs in AAPlugin's libcicaa; aawifi only carries the phone's TCP stream.
 
 Status: 0.1 ran in a car once (24.12.2026, E9x LCI, CIC C16A): Bluetooth, the Wi-Fi setup over Bluetooth, the access
-point, WPA2 and the phone's TCP connection worked; the Android Auto session did not start. 0.2 (this version) is
-built and checked on a PC only, **untested in a car**.
+point, WPA2 and the phone's TCP connection worked; the Android Auto session did not start.
+0.2 changed that.
+
+## Changes in 0.3
+
+- USB driver of bmw-cic-mmi as of commit 39e26192 (#256, #339): the eject of a stick that starts as a CD-ROM
+  (0bda:1a2b) also goes through the CIC's devb-umass, and is sent again when the stick did not react.
+- SDP length check of commit 54bc94ac (#296).
+- State `AW_ST_STARTING` in `aawifi.chan` while the stick is being started; the switch also ends that wait.
+- lwIP's sockets apart from the QNX headers (`aw_sock.c`); compiled by AAPlugin's `tools/build/build.py`.
+
+Built and checked on a PC only, **untested in a car**.
 
 ## Changes in 0.2
 
@@ -49,9 +59,9 @@ AA's logging is on (no MAC addresses, keys or phone names are logged).
 - lwIP (BSD-3-Clause), commit 77dcd25 as pinned by bmw-cic-mmi; Mbed TLS 3.6 (Apache-2.0).
 - Dongle firmware: Realtek, redistributable under `LICENCE.rtlwifi-firmware.txt` (shipped with the package).
 
-`src/aw_main.c`, `src/aw_libc.c`, `src/aw_qnx_compat.h`: new for aawifi, GPL-3.0. `src/aw_ipc.h`: MIT, so that
+`src/aw_main.c`, `src/aw_sock.c`, `src/aw_libc.c`: new for aawifi, GPL-3.0. `src/aw_ipc.h`: MIT, so that
 libcicaa (PolyForm Noncommercial) can use the protocol without GPL code.
 
 ## Licence
 
-GPL-3.0, see `LICENSE`. Build: `build_aawifi.sh` (GCC 14 for SH4, stand-in QNX headers).
+GPL-3.0, see `LICENSE`. Build: `tools/build/build.py` (`build_aawifi`), with QNX Momentics or AAPlugin's open toolchain.

@@ -28,7 +28,7 @@ Not installed yet? Start with the [installation guide](install.md).
 | **30 fps** | 30 pictures a second instead of 25 | Off |
 | **Wireless** | The TP-Link stick on or off | On |
 | **Now Playing** | Track title on the plugin page | On |
-| **Hold voice: back to AA** | Hold the voice button for a second on a BMW screen to return. BMW's own voice control may also start | On |
+| **Hold voice: back to AA** | Hold the voice button for a second on a BMW screen to return. A short press still starts BMW voice control, when you let go | On |
 | **Hold MENU: BMW menu** | Tap: AA home. Hold: BMW main menu | On |
 
 Some choices apply at the next **Connect**; the page then says so. AA Audio always uses the

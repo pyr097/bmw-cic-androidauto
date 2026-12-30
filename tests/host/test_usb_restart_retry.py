@@ -24,6 +24,8 @@ code = r"""
 #define REALTEK_VID 0x0bda
 #define AA_USB_WIFI (-6)
 static int wifi_token; static int aa_wifi_token(void) { return wifi_token; }
+#define AA_WIFI_START_S 150
+static int wifi_starting; static int aa_wifi_starting(void) { if (wifi_starting > 0) { --wifi_starting; return 1; } return wifi_starting; }
 #define AA_USB_WAS_RESET (-4)
 #define AA_USB_NO_POWER (-5)
 static int g_reset_tried, g_ctl_silent;

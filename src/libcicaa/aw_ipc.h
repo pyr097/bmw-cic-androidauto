@@ -29,6 +29,7 @@
 #define AW_ST_NONE 0    /* no phone on the Wi-Fi's TCP port */
 #define AW_ST_READY 1   /* a phone is connected, nobody has claimed it */
 #define AW_ST_CLAIMED 2 /* a session runs on it */
+#define AW_ST_STARTING 3 /* as NONE, and the dongle is not ready yet: up to 2 minutes when it starts as a CD-ROM */
 
 #define AW_MAX_DATA 32768
 

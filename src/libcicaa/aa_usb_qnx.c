@@ -527,7 +527,7 @@ int aa_usb_open(aa_log_fn lg, aa_status_fn st, int wait_s, aa_transport_t *t)
     usbd_connect_parm_t cp;
     usbd_hcd_info_t hi;
     usbd_device_instance_t in;
-    int rc, s, switched = 0, start_failed = 0, asked_s = -1, asked_gen = 0, asks = 0;
+    int rc, s, switched = 0, start_failed = 0, asked_s = -1, asked_gen = 0, asks = 0, starting = 0;
     LG = lg;
     g_try = 0;
     take_bus();   /* the autoconnect watcher's connection is closed here, never reused */
@@ -622,7 +622,13 @@ int aa_usb_open(aa_log_fn lg, aa_status_fn st, int wait_s, aa_transport_t *t)
                 ++g_try;   /* another device may be the phone */
             }
         }
-        if (s % 10 == 0) {
+        /* The Wi-Fi stick can need up to 2 minutes when it starts as a CD-ROM (aawifi has to eject it first): that time
+           does not count, the phone gets its whole wait afterwards. */
+        if (starting < AA_WIFI_START_S && aa_wifi_starting()) {
+            if (!starting++) { lg("USB wait: the Wi-Fi stick is still starting"); st("AA: Wi-Fi stick starting"); }
+            else if (s % 10 == 0) st("AA: Wi-Fi stick starting");
+            ++wait_s;
+        } else if (s % 10 == 0) {
             char m[64];
             snprintf(m, sizeof m, "AA: connect the phone (%d s)", wait_s - s);
             st(m);

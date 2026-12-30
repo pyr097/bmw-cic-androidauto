@@ -49,7 +49,7 @@ static unsigned iba_handle(){return 22;}
     'enum MediaStatus', 'static bool media_confirmed()') + section(
     'static bool media_confirmed()', '\n}') + '\n}\n' + section(
     'static void dsess_after_speech(bool prompt_only) {', '\n}\n') + '\n}\n' + section(
-    'static bool ptt_resolve', 'static int ptt_hook') + r"""
+    'static bool ptt_resolve', '/* Holding the voice button brings') + r"""
 int main(int argc,char** argv){
     assert(audio_listed(128)==-1);
     g_audio_table_vptr=123;

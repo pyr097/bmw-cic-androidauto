@@ -46,13 +46,14 @@ With Momentics 6.3.x but without TI's DSP tools, reuse the video decoder of a re
 ```bat
 set QNX_HOST=C:/QNX630/host/win32/x86
 set QNX_TARGET=C:/QNX630/target/qnx6
-set PREBUILT_DSP_ZIP=C:/path/AAPlugin-1.1.4-rc8-wifi4.zip
+set PREBUILT_DSP_ZIP=C:/path/AAPlugin-1.1.4-rc8-wifi6.zip
 python tools/build/build.py
 python tools/build/build_uninstaller.py
 python tools/build/build_uninstaller.py --full
 ```
 
-`aawifi` is used as delivered; its source is in `third_party/aawifi`.
+`aawifi` (wireless) is compiled from `third_party/aawifi/src`, with lwIP from `third_party/lwip`. If it does not compile
+with your tools, `set AAWIFI_PREBUILT=1` puts the older ready-made 0.2 on the stick instead, without the fixes of 0.3.
 
 ## Docker
 

@@ -187,6 +187,58 @@ def build_cicaalive(t, b):
     return out
 
 
+def build_aawifi(t, b, mbedtls):
+    """Wireless Android Auto: a separate GPL-3.0 program (third_party/aawifi/src) with lwIP and mbed TLS linked in."""
+    root = ROOT / 'third_party' / 'aawifi'
+    s = root / 'src'
+    lwip = ROOT / 'third_party' / 'lwip'
+    obj = b / 'obj-aawifi'
+    obj.mkdir(parents=True, exist_ok=True)
+    common = ['-m4', '-ml', '-D_QNX_SOURCE', '-Os', '-Wall', '-fno-strict-aliasing',
+              '-DMBEDTLS_USER_CONFIG_FILE=<mbedtls_user_config.h>']
+    if (t.host / 'shared.ld').exists():   # tools/build/open: declarations of what aawifi needs on top
+        common += ['-DAW_OPEN_HEADERS', '-isystem', ROOT / 'tools/build/open/include-aawifi', '-include', 'aw_extra.h']
+    inc = ['-I' + str(d) for d in (s, s / 'common', s / 'cic', s / 'bt', s / 'wireless', s / 'net', s / 'lwip_port',
+                                   lwip / 'src/include', mbedtls / 'include', mbedtls / 'library')]
+
+    def compile_c(f, prefix, std, quiet):
+        o = obj / (prefix + f.parent.name + '_' + f.stem + '.o')
+        # mbed TLS is large: built again only when it or its configuration changed
+        if prefix != 'm_' or not o.exists() or o.stat().st_mtime < max(
+                f.stat().st_mtime, (s / 'cic/mbedtls_user_config.h').stat().st_mtime, Path(__file__).stat().st_mtime):
+            t.run('ntosh-gcc-3.3.5', [std] + common + inc + ['-c', f, '-o', o], quiet=quiet)
+        return o
+
+    own = [compile_c(f, 'a_', '-std=gnu99', False) for f in sorted(s.rglob('*.c'))]
+    own += [compile_c(f, 'l_', '-std=gnu99', True) for f in sorted((lwip / 'src').rglob('*.c'))]
+    # An archive: only the few parts of mbed TLS that WPA2 and the random numbers use are linked.
+    lib = obj / 'libmbed.a'
+    if lib.exists():
+        lib.unlink()
+    t.run('ntosh-ar', ['rcs', lib] + [compile_c(f, 'm_', '-std=c99', True) for f in sorted((mbedtls / 'library').glob('*.c'))
+                                      if f.name not in ('net_sockets.c', 'timing.c')])
+    # libgcc before the car's libraries: its helpers have their own register rules and must not be imported.
+    libgcc = t.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a'
+    out = b / 'aawifi'
+    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-o', out] + own + [lib, libgcc, '-lusbdi'])
+    t.run('ntosh-strip', [out])
+    return out
+
+
+def aawifi_source(path):
+    """aawifi's source for the release zip (GPL-3.0), with the lwIP files it is linked with."""
+    root = ROOT / 'third_party'
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for d in (root / 'aawifi/src', root / 'lwip'):
+            for f in sorted(d.rglob('*')):
+                if f.is_file():
+                    z.write(f, f.relative_to(ROOT).as_posix())
+        for f in ('AAWIFI-README.md', 'AAWIFI-LICENSE.txt', 'AAWIFI-ORIGIN.txt'):
+            z.write(root / 'aawifi' / f, 'third_party/aawifi/' + f)
+        z.write(Path(__file__), 'tools/build/build.py')
+    return path
+
+
 def build_aadsp(t, b):
     stubs = b / 'stubs'
     stubs.mkdir(exist_ok=True)
@@ -401,7 +453,9 @@ def main():
         'AAPlugin.so': build_plugin(t, b),
         'libaahmi.so': b / 'libaahmi.so',
     }
-    print(f"Warnings: {t.warn['own']} in our code, {t.warn['mbedtls']} in mbed TLS (not shown)")
+    old_wifi = os.environ.get('AAWIFI_PREBUILT') == '1'   # aawifi 0.2 as delivered, without 0.3's fixes
+    wifi_bin = ROOT / 'third_party/aawifi/aawifi' if old_wifi else build_aawifi(t, b, mbedtls)
+    print(f"Warnings: {t.warn['own']} in our code, {t.warn['mbedtls']} in mbed TLS and lwIP (not shown)")
     usb = out / 'usb'
     if usb.exists():
         shutil.rmtree(usb)
@@ -413,9 +467,9 @@ def main():
     shutil.copyfile(b / 'texts.bin', pay / 'texts.bin')
     for name in ('AAPlugin.xml', 'AAPlugin.manifest'):
         shutil.copyfile(SRC / 'plugin' / name, pay / name)   # as the CarPlay port: compacted ones lost the menu (car 2026-12-20)
-    # Wireless Android Auto: a separate GPL-3.0 program, as delivered (third_party/aawifi has its source).
     wifi = ROOT / 'third_party' / 'aawifi'
-    shutil.copyfile(wifi / 'aawifi', pay / 'aawifi')
+    shutil.copyfile(wifi_bin, pay / 'aawifi')
+    print(f"  {'aawifi':14s} {wifi_bin.stat().st_size:8d} bytes{' (0.2, prebuilt)' if old_wifi else ''}")
     shutil.copytree(wifi / 'fw', pay / 'fw')
     # The DSP decoder: src/c64avc (the CarPlay port's c64avc + our CAVLC), linked into the DVD DSP image by the
     # port's dspload (third_party/cpl/dspload) at install time.
@@ -455,8 +509,10 @@ def main():
         z.write(ROOT / 'LICENSE.md', 'AAPLUGIN-LICENSE.md')
         z.write(ROOT / 'NOTICE.md', 'AAPLUGIN-NOTICE.md')
         z.write(mbedtls / 'LICENSE', 'MBEDTLS-LICENSE.txt')
-        for name in ('AAWIFI-README.md', 'AAWIFI-ORIGIN.txt', 'AAWIFI-LICENSE.txt', 'AAWIFI-SOURCE.zip', 'LICENCE.rtlwifi-firmware.txt'):
+        for name in ('AAWIFI-README.md', 'AAWIFI-ORIGIN.txt', 'AAWIFI-LICENSE.txt', 'LICENCE.rtlwifi-firmware.txt'):
             z.write(ROOT / 'third_party' / 'aawifi' / name, name)
+        z.write(ROOT / 'third_party/aawifi/AAWIFI-SOURCE.zip' if old_wifi else aawifi_source(b / 'AAWIFI-SOURCE.zip'), 'AAWIFI-SOURCE.zip')
+        z.write(ROOT / 'third_party/lwip/COPYING', 'LWIP-LICENSE.txt')
         z.writestr('AAPLUGIN-INSTALL.txt',
                    f'AAPlugin {ver} - Android Auto for BMW CIC HIGH (CIC C1A or C13)\r\n'
                    'Extract everything to the root of a FAT32 USB stick, add your AA head-unit\r\n'
