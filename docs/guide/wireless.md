@@ -1,49 +1,55 @@
 # Wireless Android Auto
 
-> [!WARNING]
-> Experimental. In its only car test (aawifi 0.1, E9x LCI, C16A) Bluetooth, the Wi-Fi setup and the phone's connection
-> worked, but Android Auto did not start. aawifi 0.2 changes that and is not confirmed in a car yet. The cable works as
-> before.
+> [!NOTE]
+> Experimental. The cable always works too, and a phone on the cable goes first.
 
-**You need** a stick with Wi-Fi **and Bluetooth** on the Realtek **RTL8821CU** chip:
+**You need** a USB stick with Wi-Fi **and Bluetooth** on the Realtek **RTL8821CU** chip:
 
 | Stick | |
 |---|---|
 | TP-Link **Archer T2UB Nano** | The one this was made for |
 | TP-Link **Archer T600UB Nano** | Same chip and USB id (`2357:013c`); tested with wireless Android Auto and wireless CarPlay |
-| Other RTL8821CU sticks with Bluetooth (`0bda:c820`) | Accepted by the driver, results vary |
+| Other RTL8821CU sticks with Bluetooth (such as `0bda:c820`) | Accepted by the driver, results vary |
 
-Not the T2U Nano (no Bluetooth) and not the TX10UB Nano (another chip).
+Not the T2U Nano (no Bluetooth) and not the TX10UB Nano (another chip). The phone needs 5 GHz Wi-Fi.
 
 ## First time
 
-1. Install as usual, then remove the install stick and plug in the TP-Link.
-2. Start the CIC and wait about a minute.
-3. On the phone, open Bluetooth and pair with **BMW AA**. It is visible only for the **first 3 minutes** after aawifi
-   starts, and there is no code to compare. Missed it? Restart the CIC.
+1. Install as usual, then remove the install stick and plug the Wi-Fi stick into the car's USB port.
+2. Restart the CIC and wait about a minute. **Wireless** in **Settings** must be on; it is after installing.
+3. On the phone, open Bluetooth and pair with **BMW AA**. There is no code to compare. It is visible only for the
+   **first 3 minutes**. Missed it? Switch **Wireless** off, wait 10 seconds and switch it on again.
 4. The phone gets the Wi-Fi's name and password by itself. Select **Connect** on the plugin page within the next
    minute, or turn on **Autoconnect**.
 
-Music: with BT Audio (default) it needs the phone's Bluetooth connection to the car as well. If there is no music, try
-**AA Audio**.
+If the page shows `Starting Wi-Fi stick`, give it up to 2½ minutes. Some sticks start as a CD-ROM and are switched over
+first. This time does not count against Connect.
+
+Music: with **AA Audio** off (default) it needs the phone's Bluetooth connection to the car as well. If there is no
+music, turn **AA Audio** on.
 
 ## Good to know
 
-- A phone on the cable goes first.
 - After Exit on the phone, Autoconnect stays off until you select Connect or plug in a cable.
-- The stick can only serve one program. For wireless CarPlay, put an empty file `aawifi.off` on the install stick and
-  run the installer; remove the file and run it again to switch back.
+- The stick can serve only one program at a time. To use it for wireless CarPlay, switch **Wireless** off in
+  **Settings**, and on again to come back. Installing an update keeps your choice.
+- An empty file `aawifi.off` on the install stick does the same during an installation.
 
 ## It does not connect
 
 Turn on **Logging** and restart the CIC. Try again, then plug in the install stick: `AALOGS/` gets `aawifi.log`,
 `cicaa.log` and `plugin.log`.
 
-| `aawifi.log` ends with | Meaning |
+Look for the last of these lines in `aawifi.log`:
+
+| Line | Meaning |
 |---|---|
-| no file | aawifi did not run: see `aawifi` in `plugin.log` and in `AASETTINGS.TXT` |
+| no file | The Wi-Fi program did not run: is **Wireless** on? See `aawifi` in `plugin.log` and in `AASETTINGS.TXT` |
 | `waiting for the TP-Link dongle` | Stick not found: other model, or the port has no power |
 | `still in 0bda:1a2b CD-ROM mode` | The stick starts as a CD-ROM and is being switched over: wait up to 2 minutes. If it stays, plug it in again |
 | `Wi-Fi/Bluetooth start failed at` | Firmware or stick; it is tried again every 10 s |
 | `access point sent` and nothing after | The phone did not join the Wi-Fi (5 GHz, channel 36) |
+| `WPA2 M1 not answered` or `WPA2 M3 not answered` | The phone is slow to sign in to the Wi-Fi: it is asked again, four times in all |
+| `not answered -> deauthenticating` | The phone never answered and was sent away. Remove **BMW AA** from the phone's Bluetooth and pair again |
+| `STA sent Deauth` or `STA sent Disassoc` | The phone left the Wi-Fi by itself; the line says why |
 | `phone connected to Android Auto's port` | Wi-Fi is fine: the rest is in `cicaa.log`, lines with `WIFI` |
