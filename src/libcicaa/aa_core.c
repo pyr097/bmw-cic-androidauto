@@ -1073,7 +1073,8 @@ static int dispatch(aa_t *a, int *stage, char *summary, size_t sn)
     if (aa_audio[0].active && ch == CH_VIDEO && (id == AV_MEDIA || id == AV_MEDIA_TS))
         music.video += n;
     if (!((ch == CH_VIDEO || (ch >= 4 && ch <= 6)) &&
-          (id == AV_MEDIA || id == AV_MEDIA_TS)))
+          (id == AV_MEDIA || id == AV_MEDIA_TS)) &&
+        !(ch == 7 && id == AV_ACK))    /* 30 a second while the microphone is on: MICDBG counts them */
         a->lg("AA rx ch=%d flags=0x%02x msg=0x%04x %s len=%u", ch, a->msg_flags, id,
               ch == CH_CONTROL || (a->msg_flags & F_CONTROL) ? ctlname(id) : "service", (unsigned)n);
     if ((a->msg_flags & F_CONTROL) && id == M_CH_OPEN_REQ) {     /* channel open on service channel */

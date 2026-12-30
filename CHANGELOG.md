@@ -3,6 +3,12 @@
 ## Next release
 
 - The Language page lists Russian as `Russian`, in letters that every CIC can show.
+- Wireless (`aawifi` 0.4): the connection no longer depends on the CIC's clock. When the CIC set its clock back during a
+  drive, a phone that was quiet at that moment could be dropped.
+- Wireless: the phone's pings over Bluetooth are answered (found through
+  [Emilian Covrig's](https://github.com/VelvetyWhite/bmw-cic-androidauto) wireless work).
+- Logs are much smaller: repeated lines are left out of `cicaalive.log` (about 1.2 MB instead of 4 MB per hour) and
+  `cicaa.log`, and each log starts a new file from 1 MB instead of 4 MB. Errors are always written.
 
 ## 1.1.4-rc8-wifi6 (combined build)
 

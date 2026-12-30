@@ -170,6 +170,20 @@ static void decode_error_watch(const char *txt)
     lg("DECODE ERROR -> IDR request %lu", g_err_idr);
 }
 
+/* The DSP's own lines were 84 % of this log (about 4 MB in an hour). Two of them say every second that the DSP plays no
+ * sound, which is always so (aadsp plays it): a few, then only counted. Its picture statistics ("rgb: ", "avc: ") are kept
+ * for the first minute, then for 5 s of every 30. Everything else, and a statistics line with an error in it, is always
+ * written. s: seconds since the start. */
+static unsigned long g_dsp_quiet;
+static long mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long)t.tv_sec; }
+static int dsp_line_skip(const char *txt, long s)
+{
+    static unsigned idle; const char *e;
+    if (strstr(txt, "waitForAudioData No Audio Data") || strstr(txt, "audioMainLoop Audio output underflow")) return ++idle > 6;
+    if (!strstr(txt, " rgb: ") && !strstr(txt, " avc: ")) return 0;
+    if ((e = strstr(txt, " err ")) && atoi(e + 5)) return 0;
+    return s >= 60 && s % 30 >= 5;
+}
 static void mq_drain(void)
 {
     for (;;) {
@@ -198,6 +212,7 @@ static void mq_drain(void)
         else if (n > 6 && b[6] == 0xe7 && type == 4) lg("DSP AVP_EVENT_STARTED");
         else if (n > 6 && b[6] == 0xe7 && type == 5) lg("DSP AVP_EVENT_STOPPED");
         else if (type == 1) ;          /* DSP progress messages (~20/s, binary payload): not logged */
+        else if (g_log && dsp_line_skip(txt, mono_s() - (long)g_t0.tv_sec)) g_dsp_quiet++;
         else if (k > 3) lg("DSP(%02x/%u size=%u) %s", n > 6 ? b[6] : 0, (unsigned)type, size, txt);
         else lg("DSP msg id=0x%02x type=%u size=%u", n > 6 ? b[6] : 0, (unsigned)type, size);
     }
@@ -524,7 +539,7 @@ int main(int argc, char **argv)
     g_quit = 1;
     if (lt_ok) pthread_join(lt, 0);   /* it reads the queue and writes the log closed below */
     mq_drain();
-    lg("cicaalive exit rc=%d", rc);
+    lg("cicaalive exit rc=%d, %lu repeated DSP lines not written", rc, g_dsp_quiet);
     alog_close();
     if (g_log) fclose(g_log);
     return rc;

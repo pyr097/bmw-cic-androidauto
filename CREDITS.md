@@ -26,6 +26,7 @@ It would not work the way it does without the people below. Thank you!
 | [@ChadS24](https://github.com/ChadS24) | Out-of-bounds fix for short ADTS audio units |
 | [@Skluks](https://github.com/Skluks) | DSP reboot when it never answers Start |
 | [@antoniovazquezblanco](https://github.com/antoniovazquezblanco) | Finding the USB stick under `/mnt/umass*` |
+| Emilian Covrig ([VelvetyWhite's fork](https://github.com/VelvetyWhite/bmw-cic-androidauto)) | Notes on wireless Android Auto: the phone's pings over Bluetooth |
 
 ## Analysis, logs and car tests
 

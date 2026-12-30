@@ -2515,7 +2515,7 @@ static bool onAuto(void* obj, const bmw::Parcel&) {
     status_line(static_cast<bmw::PluginApp*>(obj));
     return true;
 }
-/* Logs at most ~4 MB each (as the CarPlay port): at plugin start a bigger one becomes <name>.old,
+/* Logs at most ~1 MB each: at plugin start a bigger one becomes <name>.old,
  * replacing the previous .old. One cicaalive session wrote 3.8 MB. */
 static void logs_cap() {
     static const char* const kLogs[] = {AAP_LOGDIR "/plugin.log", AAP_LOGDIR "/cicaa.log",
@@ -2524,7 +2524,7 @@ static void logs_cap() {
         int f = open(kLogs[i], O_RDONLY);
         if (f < 0) continue;
         off_t n = lseek(f, 0, SEEK_END); close(f);
-        if (n <= 4L * 1024 * 1024) continue;
+        if (n <= 1024L * 1024) continue;
         char old[96]; unsigned k = put_str(old, 0, kLogs[i]); k = put_str(old, k, ".old"); old[k] = 0;
         rename(kLogs[i], old);
     }

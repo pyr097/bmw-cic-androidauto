@@ -56,7 +56,30 @@ static int published(unsigned *gen) { int p, c, s = -1; unsigned g; FILE *f = fo
 static void until(int state) { int i; for (i = 0; i < 1000 && published(0) != state; ++i) sleep_ms(10); if (published(0) != state) { printf("state %d, not %d\n", published(0), state); exit(1); } }
 static void *prog(void *a) { (void)a; return (void *)(long)aawifi_main(0, 0); }
 static void on(int y) { if (y) fclose(fopen(AW_ON_FILE, "w")); else unlink(AW_ON_FILE); }
+/* ---- the phone's Bluetooth channel: what it says comes in pieces, what we answer is kept ---- */
+static uint8_t said[4096], heard[4096]; static size_t said_n, said_o, heard_n; static int piece = 3;
+static int bt_read(struct cp_stream *s, uint8_t *b, size_t n, int ms) { size_t k = said_n - said_o; (void)s; (void)ms;
+    if (!k) return -1; if (k > n) k = n; if (k > (size_t)piece) k = piece; memcpy(b, said + said_o, k); said_o += k; return (int)k; }
+static int bt_write(struct cp_stream *s, const uint8_t *b, size_t n) { (void)s; memcpy(heard + heard_n, b, n); heard_n += n; return 0; }
+static void say(unsigned id, unsigned n) { uint8_t *p = said + said_n; unsigned i; p[0] = n >> 8; p[1] = n; p[2] = id >> 8; p[3] = id; for (i = 0; i < n; ++i) p[4 + i] = i * 5; said_n += 4 + n; }
+static void test_pings(void) {
+    struct cp_stream s; struct bt_kept k; int i; memset(&s, 0, sizeof s); s.read = bt_read; s.write = bt_write;
+    for (piece = 1; piece < 400; piece += 7) {
+        memset(&k, 0, sizeof k); said_n = said_o = heard_n = 0;
+        say(8, 6); say(6, 2); say(8, 0); say(3, 900); say(8, 300); say(8, 256);     /* too long to answer: read past */
+        while (bt_keep(&s, &k) >= 0) ;
+        assert(heard_n == 10 + 4 + 260 && heard[1] == 6 && heard[3] == 9 && heard[4 + 5] == 25 && heard[11] == 0 && heard[13] == 9 && heard[14] == 1 && heard[17] == 9); }
+    said_n = said_o = heard_n = 0; say(8, 6); say(2, 0); assert(bt_read_msg(&s, 1000) == 8 && heard_n == 10 && bt_read_msg(&s, 1000) == 2 && heard_n == 10);
+    (void)i; }
+/* the log starts over when it is full, from its first byte: no hole in front, and not again at the next line */
+static void test_log(void) {
+    char l[256]; int i; struct stat st; char first[4]; memset(l, 'x', 255); l[255] = 0;
+    g_log_fd = open("log", O_RDWR | O_CREAT | O_TRUNC, 0644);
+    for (i = 0; i < 5000; ++i) log_sink(l);
+    assert(!fstat(g_log_fd, &st) && st.st_size > 0 && st.st_size == (off_t)(5000 - 4097) * 256);
+    assert(pread(g_log_fd, first, 4, 0) == 4 && !memcmp(first, "xxxx", 4)); close(g_log_fd); g_log_fd = -1; unlink("log"); }
 int main(void) {
+    test_pings(); test_log();
     pthread_t t; struct sockaddr_in a = {.sin_family = AF_INET}; int c; unsigned gen; char b[8]; int64_t t0;
     on(0); assert(aawifi_main(0, 0) == 0 && !opens);
     on(1); open_ms = 600; pthread_create(&t, 0, prog, 0);
@@ -88,8 +111,10 @@ with tempfile.TemporaryDirectory() as tmp:
     (d / "main.c").write_text(code)
     subprocess.run(["gcc", "-std=gnu99", "-g", "-pthread", "-D_GNU_SOURCE", "-I", str(d), "-I", str(src), "-I", str(src / "common"),
                     str(d / "main.c"), str(src / "common/cp_log.c"), "-o", str(d / "t")], check=True)
-    r = subprocess.run([str(d / "t")], timeout=60, capture_output=True, text=True)
+    r = subprocess.run([str(d / "t")], cwd=d, timeout=60, capture_output=True, text=True)
     if r.returncode:
         print(r.stdout[-3000:], r.stderr[-3000:])
         raise SystemExit(1)
-print("PASS aawifi: starting, ready, one connection claimed, read, written, closed, switched off while the stick starts")
+print("PASS aawifi: starting, ready, one connection claimed, read, written, closed, switched off while the stick starts; pings answered; the log starts over")
+assert "#define WAIT_CLOCK CLOCK_MONOTONIC" in (src / "lwip_port/sys_arch.c").read_text()
+print("PASS aawifi: lwIP's timers do not follow the CIC's clock when it is set")

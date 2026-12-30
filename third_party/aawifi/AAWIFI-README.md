@@ -8,6 +8,14 @@ Status: 0.1 ran in a car once (24.12.2026, E9x LCI, CIC C16A): Bluetooth, the Wi
 point, WPA2 and the phone's TCP connection worked; the Android Auto session did not start.
 0.2 changed that.
 
+## Changes in 0.4
+
+- lwIP's timers and receive timeouts wait on CLOCK_MONOTONIC on the CIC too (`lwip_port/sys_arch.c`). Before, a CIC
+  clock set back while driving stopped them for as long, and a quiet phone was then taken for gone after 15 s.
+- The phone's pings on Android Auto's Bluetooth channel are answered. That it sends them was learnt from Emilian Covrig's
+  wireless work (https://github.com/VelvetyWhite/bmw-cic-androidauto, branch wireless-draft); no code copied.
+- The log starts over at 1 MB. Before, each line after the limit wrote a file of 2 MB again.
+
 ## Changes in 0.3
 
 - USB driver of bmw-cic-mmi as of commit 39e26192 (#256, #339): the eject of a stick that starts as a CD-ROM

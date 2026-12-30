@@ -33,13 +33,13 @@
 #include "wireless/cp_wireless.h"
 
 #define TAG "aawifi"
-#define AW_VERSION "aawifi 0.3 (BMW AA)"
+#define AW_VERSION "aawifi 0.4 (BMW AA)"
 #define AW_NAME "BMW AA"                     /* Bluetooth name and Wi-Fi SSID */
 #define AW_DIR "/mnt/hbdebug/aap"
 #define AW_STATE_DIR AW_DIR "/aawifi.d"      /* paired phones, Wi-Fi password, EFUSE copy (aawifi itself is the program) */
 #define AW_LOGS_ON AW_DIR "/logs.on"         /* the AA plugin's "Logging" switch */
 #define AW_LOG AW_DIR "/logs/aawifi.log"
-#define AW_LOG_MAX (2 * 1024 * 1024)
+#define AW_LOG_MAX (1024 * 1024)
 #define AW_FW_DIR_CPL "/mnt/hbdebug/cpl/fw"  /* CarPlay's installer puts the dongle firmware here */
 #define AW_FW_DIR_AAP AW_DIR "/fw"           /* or ours */
 #define AW_IO_USB "/dev/io-usb/io-usb"
@@ -57,8 +57,10 @@ static void log_sink(const char *line)
     struct stat st;
     if (g_log_fd < 0)
         return;
-    if (fstat(g_log_fd, &st) == 0 && st.st_size > AW_LOG_MAX)
+    if (fstat(g_log_fd, &st) == 0 && st.st_size > AW_LOG_MAX) {
         (void)ftruncate(g_log_fd, 0);
+        (void)lseek(g_log_fd, 0, SEEK_SET); /* else the next line is written 1 MB on, and every one after starts over */
+    }
     (void)write(g_log_fd, line, strlen(line));
     (void)write(g_log_fd, "\n", 1);
 }
@@ -351,22 +353,74 @@ static int read_full(struct cp_stream *s, uint8_t *b, size_t n, int64_t until)
     return 0;
 }
 
+#define WPP_PING 8  /* WifiPingRequest */
+#define WPP_PONG 9  /* WifiPingResponse: the request's body as it came, with the phone's timestamp */
+#define WPP_BODY 256
+
+/* A phone that asks whether we are still there and hears nothing may end the connection. */
+static void bt_pong(struct cp_stream *s, const uint8_t *body, unsigned len)
+{
+    static int said;
+    if (len > WPP_BODY || bt_send_msg(s, WPP_PONG, body, len) != 0)
+        LOGW(TAG, "Bluetooth: ping (%u bytes) not answered", len);
+    else if (!said++)
+        LOGI(TAG, "Bluetooth: the phone pings, answered");
+}
+
 /* Returns the message id, -1 on timeout or a closed channel. */
 static int bt_read_msg(struct cp_stream *s, int timeout_ms)
 {
-    uint8_t h[4], body[512];
+    uint8_t h[4], body[WPP_BODY];
     int64_t until = mono_ms() + timeout_ms;
-    unsigned len;
+    unsigned len, left;
+    int id;
     if (read_full(s, h, 4, until) != 0)
         return -1;
-    len = (unsigned)h[0] << 8 | h[1];
-    while (len > 0) { /* the body is not needed: WifiInfoRequest is empty, the others are only logged */
-        unsigned k = len > sizeof(body) ? (unsigned)sizeof(body) : len;
+    len = left = (unsigned)h[0] << 8 | h[1];
+    id = (int)((unsigned)h[2] << 8 | h[3]);
+    while (left > 0) { /* only a ping's body is needed: WifiInfoRequest is empty, the others are only logged */
+        unsigned k = left > sizeof(body) ? (unsigned)sizeof(body) : left;
         if (read_full(s, body, k, until) != 0)
             return -1;
-        len -= k;
+        left -= k;
     }
-    return (int)((unsigned)h[2] << 8 | h[3]);
+    if (id == WPP_PING)
+        bt_pong(s, body, len);
+    return id;
+}
+
+/* The channel after the setup: messages are read to the end, pings answered. One read of up to a second at a time, so
+ * that the caller can look whether the access point still runs; what came of a message is kept in m. -1: closed. */
+struct bt_kept {
+    uint8_t b[4 + WPP_BODY];
+    unsigned have, skip;
+};
+static int bt_keep(struct cp_stream *s, struct bt_kept *m)
+{
+    unsigned len = m->have >= 4 ? (unsigned)m->b[0] << 8 | m->b[1] : 0, want = m->have < 4 ? 4 : 4 + len;
+    int r;
+    if (m->skip) { /* a message longer than any we answer */
+        r = s->read(s, m->b, m->skip > sizeof(m->b) ? sizeof(m->b) : m->skip, 1000);
+        if (r > 0)
+            m->skip -= (unsigned)r;
+        return r;
+    }
+    r = s->read(s, m->b + m->have, want - m->have, 1000);
+    if (r <= 0)
+        return r;
+    m->have += (unsigned)r;
+    if (m->have < 4)
+        return r;
+    len = (unsigned)m->b[0] << 8 | m->b[1];
+    if (len > WPP_BODY) {
+        m->skip = len;
+        m->have = 0;
+    } else if (m->have == 4 + len) {
+        if (((unsigned)m->b[2] << 8 | m->b[3]) == WPP_PING)
+            bt_pong(s, m->b + 4, len);
+        m->have = 0;
+    }
+    return r;
 }
 
 static void *bt_setup_main(void *arg)
@@ -423,6 +477,8 @@ static void *bt_setup_main(void *arg)
         case 7:
             LOGI(TAG, "Bluetooth: WifiStartResponse from the phone");
             break;
+        case WPP_PING: /* answered in bt_read_msg */
+            break;
         case 6:
             LOGI(TAG, "Bluetooth: WifiConnectStatus from the phone");
             done = sent_info;
@@ -436,8 +492,9 @@ static void *bt_setup_main(void *arg)
      * started the whole wireless setup again within a second and opened a new TCP connection each time (car log
      * 24.12.2026: 20 connections in 40 s). It ends when the phone closes it or the access point stops. */
     if (done && sent_info) {
-        uint8_t sink[64];
+        struct bt_kept kept;
         int r = 0;
+        memset(&kept, 0, sizeof(kept));
         LOGI(TAG, "Bluetooth: Android Auto's channel kept open");
         for (;;) {
             struct cp_wireless *cur;
@@ -446,7 +503,7 @@ static void *bt_setup_main(void *arg)
             pthread_mutex_unlock(&g_lock);
             if (cur != w)
                 break;
-            r = s->read(s, sink, sizeof(sink), 1000);
+            r = bt_keep(s, &kept);
             if (r < 0)
                 break;
         }
