@@ -31,10 +31,14 @@ music, turn **AA Audio** on.
 
 ## With Autoconnect
 
+Your choice, on or off, is saved: it stays after a restart and after an update, until you change it.
+
 Once paired, the CIC calls the phone by itself after every start. Android Auto opens when the CIC has finished loading,
 the ignition is on and the phone has joined the Wi-Fi.
 
-| What happens | Android Auto comes back |
+While it is on, some things only pause it. The switch itself stays on:
+
+| What happens | Android Auto opens again |
 |---|---|
 | The connection drops | By itself |
 | You end it on the phone (Exit) | After **Connect**, a cable or a CIC restart |

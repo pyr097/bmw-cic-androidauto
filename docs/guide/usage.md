@@ -14,7 +14,7 @@ Not installed yet? Start with the [installation guide](install.md).
 | **Disconnect** | Ends the session (shown only while one is running) |
 | **AA Audio** | Where the music comes from (off by default), see below |
 | **Logging** | Off by default. Only needed to [report a problem](troubleshooting.md#reporting-a-problem) |
-| **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in |
+| **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in or on the Wi-Fi. Off by default; your choice is saved |
 | **Day/Night** | Android Auto's theme: **Auto (car)** follows the sun at the car's position (default), **Auto (phone)**, **Day** or **Night**. Auto (car) uses the car's clock |
 | **Settings** | See below |
 
