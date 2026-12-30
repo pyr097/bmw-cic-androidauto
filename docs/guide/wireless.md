@@ -18,7 +18,8 @@ Not the T2U Nano (no Bluetooth) and not the TX10UB Nano (another chip). The phon
 1. Install as usual, then remove the install stick and plug the Wi-Fi stick into the car's USB port.
 2. Restart the CIC and wait about a minute. **Wireless** in **Settings** must be on; it is after installing.
 3. On the phone, open Bluetooth and pair with **BMW AA**. There is no code to compare. It is visible only for the
-   **first 3 minutes**. Missed it? Switch **Wireless** off, wait 10 seconds and switch it on again.
+   **first 3 minutes**. Missed it? Missed it? Switch **Wireless** off, wait 10 seconds and switch it on again: **BMW AA** is
+   back within about a minute.
 4. The phone gets the Wi-Fi's name and password by itself. Select **Connect** on the plugin page within the next
    minute, or turn on **Autoconnect**.
 
@@ -28,9 +29,19 @@ first. This time does not count against Connect.
 Music: with **AA Audio** off (default) it needs the phone's Bluetooth connection to the car as well. If there is no
 music, turn **AA Audio** on.
 
+## With Autoconnect
+
+Once paired, the CIC calls the phone by itself after every start. Android Auto opens when the CIC has finished loading,
+the ignition is on and the phone has joined the Wi-Fi.
+
+| What happens | Android Auto comes back |
+|---|---|
+| The connection drops | By itself |
+| You end it on the phone (Exit) | After **Connect**, a cable or a CIC restart |
+| You select **Disconnect** | After **Connect**, or a CIC restart |
+
 ## Good to know
 
-- After Exit on the phone, Autoconnect stays off until you select Connect or plug in a cable.
 - The stick can serve only one program at a time. To use it for wireless CarPlay, switch **Wireless** off in
   **Settings**, and on again to come back. Installing an update keeps your choice.
 - An empty file `aawifi.off` on the install stick does the same during an installation.
