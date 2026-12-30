@@ -1,6 +1,9 @@
 # Credits
 
-AAPlugin is written and maintained by [@josemalm32](https://github.com/josemalm32) (jmalm).
+> **This version is made and maintained by [pyr097](https://github.com/pyr097), with Claude.** It is based on the original
+> [AAPlugin by josemalm32](https://github.com/josemalm32/bmw-cic-androidauto).
+
+The original AAPlugin is written and maintained by [@josemalm32](https://github.com/josemalm32) (jmalm).
 It would not work the way it does without the people below. Thank you!
 
 ## Main contributors

@@ -1,5 +1,8 @@
 # Documentation
 
+> **This version is made and maintained by [pyr097](https://github.com/pyr097), with Claude.** It is based on the original
+> [AAPlugin by josemalm32](https://github.com/josemalm32/bmw-cic-androidauto).
+
 ## User guides
 
 | I want to... | Read |

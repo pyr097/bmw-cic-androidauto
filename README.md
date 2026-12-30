@@ -1,11 +1,13 @@
 # AAPlugin: Android Auto for BMW CIC HIGH
 
+> **This version is made and maintained by [pyr097](https://github.com/pyr097), with Claude.** It is based on the original
+> [AAPlugin by josemalm32](https://github.com/josemalm32/bmw-cic-androidauto).
+
 Android Auto, **by cable or Wi-Fi**, on the factory screen of a BMW with a **CIC HIGH** head unit. No new screen and no
 extra box: it is a plugin that runs on the CIC itself and works with the iDrive controller, the steering-wheel buttons,
 the speakers and the car's microphone.
 
-This is a community fork of [josemalm32's AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto), version
-`1.1.4-rc8-wifi8`. It is not an official release.
+Current version: `1.1.4-rc8-wifi8`. This is a community fork, not an official release.
 
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
@@ -28,6 +30,7 @@ Drawings, not photos. The look differs a little between CIC versions.
 
 | Who | What this fork has from them |
 |---|---|
+| [pyr097](https://github.com/pyr097), with Claude | This version: joins the forks below, adds the features listed under [What is different](#what-is-different-in-this-fork), builds and tests it in the car, makes the releases |
 | [josemalm32](https://github.com/josemalm32/bmw-cic-androidauto) | The original project: AAPlugin itself, up to 1.1.4-rc8 |
 | [dertechnikfrea (mclovin)](https://github.com/dertechnikfrea) | The prebuilt Wi-Fi package (1.1.3 based) that wireless support and the reused video decoder come from. Also microphone, voice and autoconnect work in the original |
 | [fcischele](https://github.com/fcischele/bmw-cic-androidauto) | Stability fixes, Docker build, emulator, tests, project layout |
