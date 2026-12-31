@@ -85,7 +85,7 @@ Phone calls use the car's Bluetooth, as usual.
 
 **CIC HIGH only.** NBT, NBT EVO, CIC MID and CCC are not supported.
 
-The official project has been confirmed on these.
+This version is tested in a **BMW E92 330d from 2010**. The official project has been confirmed on these.
 
 | CIC software | Cars confirmed by the official project |
 |---|---|
