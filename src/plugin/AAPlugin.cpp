@@ -862,6 +862,82 @@ static void call_tick(int app, long now) {
     g_call_took_aa = 0; g_call_back = 0; g_call_resume_ms = now ? now : 1;
     g_focus_left = 0; g_live_user = 1; alog("telephone left -> resume AA display");
 }
+/* "Calls: stay in AA" (Settings page, callview.on, default off): on a direct change from AA to the telephone page,
+ * Multimedia is asked to the front again. The CIC's Bluetooth keeps the call. From Pandza's change for CIC 0947B (PR 255
+ * of the original project).
+ * Application 3 only says that the telephone page is in front, not that there is a call: opened by hand straight from
+ * AA it comes back too. So this is done once per change, at most twice within 30 s (ringing, answered), and never
+ * against the camera / PDC view, another application, OPTION, a held MENU or Disconnect. If the CIC does not follow
+ * within 0.6 s AA is hidden as always, and call_tick() brings it back after the call. */
+#define CALL_VIEW_PAUSE_MS 30000UL
+enum { CALL_NONE, CALL_ASKED };
+static int g_call_phase = CALL_NONE, g_call_keep = 0;     /* keep: AA is not hidden yet */
+static int g_call_more = 0, g_call_second = 0;    /* a second time within the pause: allowed, under way */
+static int g_call_app = -1, g_call_direct = 0;    /* last application; the telephone came directly after Multimedia */
+static long g_call_edge_ms = 0, g_call_asked_ms = 0;
+static int app_front(int app);
+static void aa_page_open(bmw::PluginApp* app);
+static void call_audio_reclaim();
+static void call_view_reset() { g_call_phase = CALL_NONE; g_call_keep = g_call_more = g_call_direct = 0; }
+static bool call_view_session() {
+    return g_app && g_aa_polling && !g_user_off && !g_opt_page && !g_main_pending && !g_park_drop && !g_cam_view &&
+           g_aa_proj && g_aa_proj();
+}
+/* AA was just left by a focus loss and nothing else is on its way */
+static bool call_view_left(long now) {
+    return call_view_session() && g_focus_left && !g_live_user && g_park_want &&
+           !(g_cam_gone_ms && (unsigned long)(now - g_cam_gone_ms) < 2000UL);
+}
+static bool call_view_on_screen() { return g_l1_shown && g_live_disp && !g_parked; }
+static void call_view_ask(long now) {
+    int rc = app_front(CIC_APP_AFTER_CALL);
+    g_call_asked_ms = now ? now : 1; g_call_direct = 0;
+    g_call_phase = rc == 0 ? CALL_ASKED : CALL_NONE;
+    g_call_keep = rc == 0 && call_view_on_screen();
+    alog_val("call: Multimedia to the front again, rc", rc);
+}
+static void call_view_tick(int app, long now) {
+    const int before = g_call_app;
+    g_call_app = app;
+    if (!call_view_session() || (app != CIC_APP_TELEPHONE && app != CIC_APP_AFTER_CALL)) { call_view_reset(); return; }
+    const bool pause = g_call_asked_ms && (unsigned long)(now - g_call_asked_ms) < CALL_VIEW_PAUSE_MS;
+    if (app == CIC_APP_TELEPHONE && before != app) {                 /* the telephone page came to the front */
+        g_call_direct = before == CIC_APP_AFTER_CALL && (!pause || g_call_more) && file_exists(AAP_CALLVIEW_ON);
+        g_call_second = pause; g_call_more = 0; g_call_edge_ms = now;
+        if (g_call_direct) alog("call: telephone page over AA");
+    }
+    if (app == CIC_APP_AFTER_CALL) {
+        g_call_direct = 0;
+        if (g_call_phase == CALL_ASKED && call_view_left(now)) {     /* the CIC followed: AA again */
+            const bool kept = g_call_keep && call_view_on_screen();
+            alog(kept ? "call: AA stays on screen" : "call: AA shown again");
+            g_call_more = !g_call_second;
+            g_call_took_aa = g_call_back = 0;
+            g_focus_left = 0; g_live_user = 1; g_park_want = 0;      /* park_tick, in this same tick, shows a hidden AA */
+            if (kept) { g_live_disp_ms = now; aa_page_open(g_app); call_audio_reclaim(); }
+        }
+        g_call_phase = CALL_NONE; g_call_keep = 0;
+        return;
+    }
+    if (!call_view_left(now)) { g_call_phase = CALL_NONE; g_call_keep = 0; }
+    if (g_call_phase == CALL_ASKED) {
+        const unsigned long age = (unsigned long)(now - g_call_asked_ms);
+        if (age >= 600UL) g_call_keep = 0;                           /* hidden now; still taken back up to 1.5 s */
+        if (age >= 1500UL) { g_call_phase = CALL_NONE; alog("call: the CIC keeps its telephone page"); }
+        return;
+    }
+    if (!g_call_direct || !call_view_left(now)) return;
+    /* the focus loss and the change of the application come in either order */
+    if ((unsigned long)(now - g_call_edge_ms) > 1500UL) { g_call_direct = 0; return; }
+    if ((unsigned long)(now - g_focus_left_ms) > 1500UL) return;
+    call_view_ask(now);
+}
+/* park_tick: AA is not hidden while the CIC is about to follow */
+static bool call_view_holds() {
+    if (g_call_keep && (g_call_phase != CALL_ASKED || !call_view_on_screen() || !call_view_left(mono_ms()) || aal1_state() == 3 ||
+                        (unsigned long)(mono_ms() - g_call_asked_ms) >= 600UL)) g_call_keep = 0;
+    return g_call_keep != 0;
+}
 static void cam_tick() {
     long now = mono_ms();
     static int last_v = -1;
@@ -874,6 +950,7 @@ static void cam_tick() {
     int view = (app >= 11 && app <= 13) || aal1_state() == 3;   /* PDC / camera app, or L1 blocked by cid 28 */
     if (view != last_v) { last_v = view; alog_val("camera guard: view on screen", view); alog_val("  active application", app); }
     if (view) {
+        call_view_reset(); g_call_app = -1;
         g_cam_off = 0;
         if (!g_cam_view) {
             g_cam_view = 1; g_cam_gone_ms = 0; g_cam_menu = 0;
@@ -888,7 +965,7 @@ static void cam_tick() {
         } else aal1_handback("camera");  /* also if our list came up while the view was not known yet */
         return;
     }
-    if (!g_cam_view) { g_cam_app = app; call_tick(app, now); return; }
+    if (!g_cam_view) { g_cam_app = app; call_view_tick(app, now); call_tick(app, now); return; }
     if (g_cam_took_aa && g_cam_app >= 0 && app >= 0 && app != g_cam_app) {
         g_cam_took_aa = 0;
         alog_val("camera guard: another application after the view -> AA stays hidden, app", app);
@@ -945,6 +1022,7 @@ static void opt_page_open(bmw::PluginApp* app) {
     if (mode == 2) alog_val("  CIC main menu, rc", app_front(15 /* CIC_APP_MAINMENU */));
 }
 static void park_tick(bmw::PluginApp* app) {
+    if (call_view_holds()) return;
     if (g_park_drop) { g_park_drop = 0; g_parked = 0; g_park_want = 0; unlink(AAP_PARK_FLAG); return; }
     if (g_main_pending) {
         if (g_live_disp) g_main_pending = 0;                       /* AA shown again meanwhile */
@@ -1492,6 +1570,7 @@ static void dspaux_start(const char* mode) {
     alog(mode[0] == 'd' ? "dsp audio: aux dec2" : "dsp audio: aux aux1"); alog_val("dsp audio: aux pid", g_dspaux_pid);
 }
 static volatile int g_dsess_reclaim = 0;   /* aux_thread: AA picture back -> take the speakers again */
+static void call_audio_reclaim() { if (g_dra_mode && g_aa_polling) g_dsess_reclaim = 1; }
 static void dsess_apply() {
     media_verify();
     if (g_renew_seen) {
@@ -2390,6 +2469,7 @@ static void settings_page(bmw::PluginApp* app) {
     n = put_str(label, 0, tr("Volume boost")); n = put_str(label, n, ": "); n = put_str(label, n, boost ? kBoost[boost] : tr("Off"));
     label[n] = 0; ui(app, MODEL_BTN_BOOST, label);
     for (int i = 0; i < 5; ++i) ui(app, MODEL_TEXT_FPS + i, kToggle[i]);
+    ui(app, MODEL_TEXT_CALLVIEW, "Calls: stay in AA");
     for (int i = 0; i < LANG_CHOICES; ++i) ui(app, MODEL_LANG_TEXT + i, kLangName[i]);
     if (!g_aa_polling) g_reconnect_hint = 0;
     ui(app, MODEL_HINT, g_reconnect_hint ? "Reconnect to apply" : "");
@@ -2399,6 +2479,7 @@ static void settings_page(bmw::PluginApp* app) {
     app->updateModel(MODEL_FPS_ON + 2, !file_exists(AAP_NOWPLAYING_OFF));
     app->updateModel(MODEL_FPS_ON + 3, !file_exists(AAP_HOLDVOICE_OFF));
     app->updateModel(MODEL_FPS_ON + 4, !file_exists(AAP_HOLDMENU_OFF));
+    app->updateModel(MODEL_CALLVIEW_ON, file_exists(AAP_CALLVIEW_ON) != 0);
     for (int i = 0; i < LANG_CHOICES; ++i) app->updateModel(MODEL_LANG_ON + i, i == lang);
 }
 static bool onSetting(void* obj, unsigned id) {
@@ -2425,6 +2506,9 @@ static bool onSetting(void* obj, unsigned id) {
     } else if (id == ACTION_HOLDMENU) {
         set_flag(AAP_HOLDMENU_OFF, !file_exists(AAP_HOLDMENU_OFF));
         alog_val("Settings: hold MENU", !file_exists(AAP_HOLDMENU_OFF));
+    } else if (id == ACTION_CALLVIEW) {
+        set_flag(AAP_CALLVIEW_ON, !file_exists(AAP_CALLVIEW_ON));
+        alog_val("Settings: calls stay in AA", file_exists(AAP_CALLVIEW_ON) != 0);
     } else if (id >= ACTION_LANG_FIRST && id < ACTION_LANG_FIRST + LANG_CHOICES) {
         int i = (int)id - ACTION_LANG_FIRST;
         if (i) { char t[4] = {kLangCode[i][0], kLangCode[i][1], '\n', 0}; put_file(AAP_LANG_TXT, t); }

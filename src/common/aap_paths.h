@@ -4,7 +4,7 @@
  * the plugin's buttons (aaaudio.on, autoconnect.on). */
 #ifndef AAP_PATHS_H
 #define AAP_PATHS_H
-#define AAP_VERSION   "1.1.4-rc8-wifi8"
+#define AAP_VERSION   "1.1.4-rc8-wifi9"
 #define AAP_DIR       "/mnt/hbdebug/aap"            /* HDD: binaries + certificate (installer) */
 #define AAP_HD_ON   AAP_DIR "/hd.on" /* installed after a verified C1A or C13 HD patch */
 #define AAP_SD_ONLY "/dev/shmem/aap.sd-only" /* retry SD on next connection until reboot */
@@ -79,4 +79,5 @@ enum { AAP_NIGHT_CAR = 0, AAP_NIGHT_PHONE = 1, AAP_NIGHT_DAY = 2, AAP_NIGHT_NIGH
 #define AAP_NOWPLAYING_OFF AAP_DIR "/nowplaying.off"
 #define AAP_HOLDVOICE_OFF  AAP_DIR "/holdvoice.off"
 #define AAP_HOLDMENU_OFF   AAP_DIR "/holdmenu.off"
+#define AAP_CALLVIEW_ON    AAP_DIR "/callview.on"      /* exists = AA stays on screen during a call (default off) */
 #endif

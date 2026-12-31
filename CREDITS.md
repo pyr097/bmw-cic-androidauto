@@ -32,8 +32,9 @@ It would not work the way it does without the people below. Thank you!
 | [@ChadS24](https://github.com/ChadS24) | Out-of-bounds fix for short ADTS audio units |
 | [@Skluks](https://github.com/Skluks) | DSP reboot when it never answers Start |
 | [@antoniovazquezblanco](https://github.com/antoniovazquezblanco) | Finding the USB stick under `/mnt/umass*` |
-| [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi) | Limit on nested Bluetooth service replies |
-| Emilian Covrig ([VelvetyWhite's fork](https://github.com/VelvetyWhite/bmw-cic-androidauto)) | Notes on wireless Android Auto: the phone's pings over Bluetooth |
+| [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi) | Limit on nested Bluetooth service replies, sending only the newest GPS position |
+| Emilian Covrig ([VelvetyWhite's fork](https://github.com/VelvetyWhite/bmw-cic-androidauto)) | Notes on wireless Android Auto: the phone's pings, call sound, a clean stop of the Bluetooth side |
+| [@Pandza](https://github.com/Pandza) | Android Auto stays on screen during a call ([PR 255](https://github.com/josemalm32/bmw-cic-androidauto/pull/255)) |
 
 ## Analysis, logs and car tests
 

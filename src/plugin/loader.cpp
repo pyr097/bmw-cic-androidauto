@@ -152,6 +152,7 @@ static void* aap_create(bmw::IDispatcher& dispatcher, const char* name,
     install<ACTION_NOWPLAYING>(app);
     install<ACTION_HOLDVOICE>(app);
     install<ACTION_HOLDMENU>(app);
+    install<ACTION_CALLVIEW>(app);
     install<ACTION_LANG_FIRST>(app);
     install<ACTION_LANG_FIRST + 1>(app);
     install<ACTION_LANG_FIRST + 2>(app);

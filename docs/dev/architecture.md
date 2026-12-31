@@ -91,7 +91,7 @@ All runtime state uses the paths in `src/common/aap_paths.h`.
 | `/mnt/hbdebug/aap/` binaries, DSP image, `hu.crt`/`hu.key` | installer | persistent |
 | `/mnt/hbdebug/aap/logs.on`, `logs/*.log` | plugin, `libcicaa`, `cicaalive`, `aadsp` | only while logging is on |
 | `/mnt/hbdebug/aap/{aaaudio.on,autoconnect.on}` | plugin buttons | persistent |
-| `/mnt/hbdebug/aap/{lang.txt,daynight.txt,boost.lvl,fps30.on,nowplaying.off,holdvoice.off,holdmenu.off}` | Settings page | persistent |
+| `/mnt/hbdebug/aap/{lang.txt,daynight.txt,boost.lvl,fps30.on,nowplaying.off,holdvoice.off,holdmenu.off,callview.on}` | Settings page | persistent |
 | `/mnt/hbdebug/aap/{aawifi.on,aawifi.useroff}` | installer, Settings page | persistent |
 | `/mnt/hbdebug/aap/*.txt` | installer (optional settings) | persistent |
 | `/dev/shmem/aap.*` | plugin, `cicaalive`, `aadsp`, `dspload` | RAM, lost on restart |

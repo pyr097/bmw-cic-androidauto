@@ -699,6 +699,12 @@ static void on_bt_rfcomm_ready(void *user, struct cp_stream *stream, const char 
         w->cfg.on_rfcomm_ready(w->cfg.user, stream, peer_mac);
 }
 
+static int on_bt_streams_ended(void *user)
+{
+    struct cp_wireless *w = user;
+    return w->cfg.on_streams_ended ? w->cfg.on_streams_ended(w->cfg.user) : 1;
+}
+
 static void on_bt_rfcomm_closed(void *user, const char *peer_mac)
 {
     struct cp_wireless *w = user;
@@ -796,6 +802,7 @@ static void *bt_start_main(void *arg)
     bcfg.state_dir = w->cfg.state_dir;
     bcfg.on_rfcomm_ready = on_bt_rfcomm_ready;
     bcfg.on_rfcomm_closed = on_bt_rfcomm_closed;
+    bcfg.on_streams_ended = on_bt_streams_ended;
     bcfg.on_paired = on_bt_paired;
     bcfg.user = w;
     bcfg.closed = 1;

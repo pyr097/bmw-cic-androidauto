@@ -6,6 +6,7 @@ import tempfile
 src = (Path(__file__).resolve().parents[2] / "src/plugin/AAPlugin.cpp").read_text()
 start = src.index("static int g_cam_app = -1, g_cam_off = 0;")
 guard = src[start:src.index("/* Geometry hold + fade-in", start)]
+park = src[src.index("static void opt_page_open("):src.index("/* One step of the native flow (HMI thread only). */")]
 code = r"""
 #include <cassert>
 enum { O_WRONLY=1, O_CREAT=2, O_TRUNC=4, EVENT_OPEN_AA=1 };
@@ -21,10 +22,60 @@ static void tui_keys_release(const char*){} static void menu_restore(){} static 
 static int hides; static void menu_hide_for_video(){++hides;}
 static int g_cam_view,g_live_disp=1,g_live_user=1,g_focus_left,g_aa_polling=1,g_cam_took_aa,g_parked,g_park_want,g_l1_shown=1;
 static long g_cam_gone_ms; static long g_focus_left_ms;
-""" + guard + r"""
+#define AAP_CALLVIEW_ON "callview.on"
+#define AAP_PARK_FLAG "park"
+enum { EVENT_MAIN=2 };
+static int g_park_drop,g_user_off,g_opt_page,g_main_pending,g_hmi_show_tries=-1,g_dsp_pid=1,g_iba_mgr=1; static long g_main_ms,g_live_disp_ms;
+static int projected=1; static int projection(){return projected;} static int (*g_aa_proj)()=projection;
+static int switch_on; static bool file_exists(const char*){return switch_on;}
+""" + guard + park + r"""
+static int asked,ask_rc,obeys=1,reclaims;
+static int app_front(int app){ if(app==15) return 0; assert(app==6); ++asked; if(!ask_rc&&obeys) front=6; return ask_rc; }
+static void call_audio_reclaim(){++reclaims;}
 static void run(int app,int ms){ front=app; for(;ms>0;ms-=250){ now_ms+=250; cam_tick(); } }
 static void lose(int app){ run(app,250); g_live_user=0; g_focus_left=1; g_focus_left_ms=now_ms; }
 static void reset(){ g_live_disp=g_live_user=1; g_park_want=g_parked=g_focus_left=0; the_app.opened=hides=0; run(15,5000); }
+/* "Calls: stay in AA": one HMI tick as auto_tick() does it, the camera guard, then the park */
+static void tick(){ if(g_live_user) g_park_want=0; /* the poll thread */ now_ms+=100; cam_tick(); park_tick(&the_app); }
+static void ticks(int n){ while(n-->0) tick(); }
+static void focus_loss(){ g_live_user=0; g_focus_left=1; g_park_want=1; g_focus_left_ms=now_ms; }
+static void fresh(){ g_live_disp=g_live_user=g_l1_shown=g_aa_polling=projected=obeys=1; ask_rc=g_focus_left=g_park_want=g_parked=g_user_off=g_opt_page=g_main_pending=0;
+    front=6; now_ms+=60000; ticks(3); asked=reclaims=the_app.opened=hides=0; }
+static void calls(){
+    switch_on=1;
+    /* the CIC follows: the picture never goes, the page is opened again, once */
+    fresh(); front=3; focus_loss(); tick(); assert(asked==1 && !g_parked && g_live_disp);
+    tick(); assert(g_live_user && !g_focus_left && !g_park_want && !g_parked && the_app.opened==1 && reclaims==1);
+    ticks(50); assert(asked==1 && g_live_disp);
+    /* answered: a second time; a third within the pause is left to the CIC, AA comes back after the call */
+    front=3; focus_loss(); ticks(2); assert(asked==2 && g_live_user && !g_parked);
+    ticks(20); front=3; focus_loss(); ticks(30); assert(asked==2 && g_parked && !g_live_user);
+    front=6; ticks(6); assert(g_live_user && !g_parked && g_live_disp);
+    /* later it works again */
+    fresh(); front=3; focus_loss(); ticks(2); assert(asked==1 && g_live_user);
+    /* the application changes a little before the focus goes, or after it */
+    fresh(); front=3; ticks(3); assert(!asked); focus_loss(); ticks(2); assert(asked==1 && g_live_user);
+    fresh(); focus_loss(); tick(); assert(g_parked); front=3; ticks(2); assert(asked==1 && g_live_user && !g_parked && g_live_disp);
+    /* the CIC does not follow: hidden after 0.6 s, back after the call */
+    fresh(); obeys=0; front=3; focus_loss(); ticks(5); assert(asked==1 && !g_parked); ticks(5); assert(g_parked && !g_live_user);
+    ticks(300); assert(asked==1 && g_parked); front=6; ticks(6); assert(g_live_user && !g_parked);
+    /* the application manager is not available: hidden at once */
+    fresh(); ask_rc=-1; front=3; focus_loss(); tick(); assert(g_parked && asked==1); ticks(30); assert(asked==1);
+    /* reverse / PDC always wins: before, right after and long after the change */
+    fresh(); front=3; focus_loss(); obeys=0; tick(); front=11; ticks(3); assert(g_parked && g_cam_view && asked==1);
+    front=3; ticks(60); assert(asked==1);
+    fresh(); front=11; ticks(20); front=3; focus_loss(); ticks(40); assert(!asked);
+    /* another application, Disconnect, OPTION, the phone's own screen, a hidden AA: not ours */
+    fresh(); front=15; focus_loss(); ticks(3); front=3; ticks(30); assert(!asked && g_parked);
+    fresh(); g_user_off=1; front=3; focus_loss(); ticks(30); assert(!asked);
+    fresh(); projected=0; front=3; focus_loss(); ticks(30); assert(!asked);
+    fresh(); g_live_user=0; g_park_want=1; ticks(3); assert(g_parked); front=3; ticks(30); assert(!asked);
+    fresh(); obeys=0; front=3; focus_loss(); tick(); assert(asked==1 && !g_parked); g_focus_left=0; g_opt_page=2; tick(); assert(g_parked && !g_live_user);
+    /* AA left for more than 1.5 s before the telephone: opened by hand */
+    fresh(); focus_loss(); ticks(20); front=3; ticks(30); assert(!asked);
+    /* switched off */
+    fresh(); switch_on=0; front=3; focus_loss(); tick(); assert(!asked && g_parked);
+}
 int main(){
     /* plain reverse: AA comes back, also when the main menu is the application before and after */
     reset(); run(11,8000); run(15,1000);
@@ -67,6 +118,8 @@ int main(){
     lose(6); run(3,3000); g_aa_polling=0; run(6,1000); g_aa_polling=1; run(6,5000); assert(!g_live_user);
     /* reverse during the call */
     lose(6); run(3,5000); run(11,5000); run(3,2000); run(6,2000); assert(g_live_user);
+    assert(!asked && !reclaims);                        /* "Calls: stay in AA" is off: nothing of it ran */
+    calls();
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
@@ -75,4 +128,4 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = path.with_suffix(".exe")
     subprocess.run(["g++", "-std=c++98", str(path), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-print("PASS camera guard: reverse, MENU during the view, bounced view, later view, other application, AA started under the view, phone call")
+print("PASS camera guard: reverse, MENU during the view, bounced view, later view, other application, AA started under the view, phone call, calls stay in AA")

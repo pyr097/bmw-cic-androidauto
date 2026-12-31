@@ -48,7 +48,7 @@ the plugin/installer logic with Python. They cover, among others:
 - DSP/video helpers: recovery, stale link, flip statistics, cadence, reader crash, HD
   profiles (`test_dsp_*`, `test_flip_stats`, `test_cadence`, `test_hd_profiles`).
 - TLS: GCM flow and a full handshake (`test_gcm_flow`, `test_tls_gcm`).
-- Wireless: the `aawifi` program, its sign-in and the stick that starts as a CD-ROM (`test_wifi_*`).
+- Wireless: the `aawifi` program, its sign-in, its Bluetooth stack and the stick that starts as a CD-ROM (`test_wifi_*`).
 - Firmware-specific: B0909 selector, HmiMain tests (`test_b0909`, `test_audio_ptt`).
 
 ### Installer tests

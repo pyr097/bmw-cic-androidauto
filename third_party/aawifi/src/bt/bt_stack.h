@@ -32,6 +32,9 @@ struct bt_stack_cfg {
     /* Called when a phone has paired (a new link key, saved), from the event thread, before its RFCOMM channel is
      * ready. May be NULL. */
     void (*on_paired)(void *user, const char *peer_mac);
+    /* bt_stack_stop: every stream handed out ended (read and write return -1) and no new one comes. Returns 1 once their
+     * users are done with them; 0: one is still there, then what it uses is leaked rather than freed. May be NULL. */
+    int (*on_streams_ended)(void *user);
     void *user;
     /* Start with page and inquiry scan off: no phone can find or connect to us before bt_stack_open(). For a start
      * beside the Wi-Fi's: a connected phone looks for the access point at once. */

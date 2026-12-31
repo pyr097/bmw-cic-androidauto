@@ -31,6 +31,7 @@ The last line shows the state of the connection, or the track that is playing.
 | **Now Playing** | Track title on the plugin page | On |
 | **Hold voice: back to AA** | Hold the voice button for a second on a BMW screen to return. A short press still starts BMW voice control, when you let go | On |
 | **Hold MENU: BMW menu** | Tap: AA home. Hold: BMW main menu | On |
+| **Calls: stay in AA** | Android Auto stays on screen when a call opens the CIC's telephone page. To open that page yourself, leave with **MENU** held first | Off |
 
 Some choices apply at the next **Connect**; the page then says so. AA Audio always uses the
 better resampler, which has no switch.
@@ -71,5 +72,11 @@ Some CIC versions do not allow every button to be taken over: those keep their n
 Press **OPTION** or **RADIO**, or use the exit icon in Android Auto. This only hides the picture:
 the session keeps running. **Connect** brings it back at once. After a phone call Android Auto
 comes back by itself.
+
+## Phone calls
+
+Calls use the car's own Bluetooth, by cable and by Wi-Fi: keep the phone paired with the car. With **Calls: stay in AA**
+on, you see and end them on Android Auto's screen. With **AA Audio** on, the car's entry in the phone's Bluetooth settings
+needs only **calls**, not media audio.
 
 In reverse gear or with PDC, Android Auto steps aside and comes back by itself.

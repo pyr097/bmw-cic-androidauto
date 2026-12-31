@@ -12,8 +12,8 @@ for call in ("    night_begin(a);\n", "        night_tick(a);\n", "    if (g_nig
              "    if (g_night.on) { memset(&item, 0, sizeof item); pb_u(&item, 1, 10); pb_msg(&sub, 1, &item); }\n"):
     assert src.count(call) == 1, call
 # The position is stored before gps.txt "off" and "no video yet" drop it.
-loc = src.index("if (kind == CICAA_IN_LOCATION)")
-assert loc < src.index("g_night.have_pos = 1", loc) < src.index("g_gps_off) continue", loc)
+loc = src.index("static void gps_send(aa_t *a)")
+assert loc < src.index("g_night.have_pos = 1", loc) < src.index("g_gps_off) return", loc)
 paths = (root / "src/common/aap_paths.h").read_text(encoding="utf-8")
 modes = "\n".join(re.findall(r"^(?:enum \{ AAP_NIGHT_CAR.*|#define AAP_NIGHT_MODE.*)$", paths, re.M))
 assert modes.count("\n") == 1

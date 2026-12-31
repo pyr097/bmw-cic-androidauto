@@ -33,6 +33,7 @@ struct cp_wireless_cfg {
 
     void (*on_rfcomm_ready)(void *user, struct cp_stream *stream, const char *peer_mac);
     void (*on_rfcomm_closed)(void *user, const char *peer_mac);
+    int (*on_streams_ended)(void *user); /* from cp_wireless_stop, see bt_stack_cfg; may be NULL */
     void (*on_sta_authorized)(void *user, const uint8_t sta_mac[6]);
     void (*on_sta_disconnected)(void *user, const uint8_t sta_mac[6], int why); /* enum ap_sta_gone */
     /* Whether the phone is connected to AirPlay: until it is, it is asked to connect (net/cp_ctrl.h). NULL: never. */

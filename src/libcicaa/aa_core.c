@@ -494,6 +494,10 @@ extern int cicaa_entropy(void *d, unsigned char *o, size_t n, size_t *olen);
 static pthread_mutex_t g_inmu = PTHREAD_MUTEX_INITIALIZER;
 static struct { int kind, code, val; unsigned long long queued; } g_inq[32];
 static unsigned g_inw, g_inr;
+/* The CIC's position is not queued: only the newest one counts, and none older than GPS_MAX_AGE_US. Queued, the phone got
+ * a row of old positions after a hang, and they took the room of keys (idea: zedspeirs-main). */
+#define GPS_MAX_AGE_US 2500000ULL
+static struct { int lat, lon, fresh; unsigned long long at; } g_gps_new;
 static volatile int g_proj = 1;        /* 1 projected (AA on screen), 0 native */
 static volatile int g_proj_req;        /* 1 = plugin asks projection back */
 /* Before a new connection: a Disconnect or key pressed after the last session was over is not for this one. */
@@ -501,19 +505,31 @@ void aa_input_flush(void)
 {
     pthread_mutex_lock(&g_inmu);
     g_inr = g_inw;
+    g_gps_new.fresh = 0;
     pthread_mutex_unlock(&g_inmu);
 }
 int cicaa_input(int kind, int code, int value)
 {
     int ok = 0;
     pthread_mutex_lock(&g_inmu);
-    /* GPS keeps coming while no session drains: it may take only half, so Disconnect and keys still fit */
-    if (g_inw - g_inr < (kind == CICAA_IN_LOCATION ? 16u : 32u)) { unsigned i = g_inw++ % 32; g_inq[i].kind = kind; g_inq[i].code = code; g_inq[i].val = value; g_inq[i].queued = mono_us(); ok = 1; }
+    if (kind == CICAA_IN_LOCATION) { g_gps_new.lat = code; g_gps_new.lon = value; g_gps_new.at = mono_us(); g_gps_new.fresh = 1; ok = 1; }
+    else if (g_inw - g_inr < 32u) { unsigned i = g_inw++ % 32; g_inq[i].kind = kind; g_inq[i].code = code; g_inq[i].val = value; g_inq[i].queued = mono_us(); ok = 1; }
     pthread_mutex_unlock(&g_inmu);
 #ifndef CICAA_HOST_TEST
     if (ok && (kind == CICAA_IN_KEY || kind == CICAA_IN_REL)) aa_usb_wake_input();
 #endif
     return ok ? 0 : -1;
+}
+/* The newest position, once; 0: none, or too old. */
+static int gps_take(int *lat, int *lon, unsigned long long *at)
+{
+    int ok;
+    pthread_mutex_lock(&g_inmu);
+    ok = g_gps_new.fresh && mono_us() - g_gps_new.at <= GPS_MAX_AGE_US;
+    g_gps_new.fresh = 0;
+    *lat = g_gps_new.lat; *lon = g_gps_new.lon; *at = g_gps_new.at;
+    pthread_mutex_unlock(&g_inmu);
+    return ok;
 }
 int cicaa_projection(void) { return g_proj; }
 void cicaa_project(void) { g_proj_req = 1; }
@@ -970,6 +986,28 @@ static int on_video(aa_t *a, int id, const unsigned char *p, size_t n)
 }
 
 /* dispatch one decrypted message; returns 1 to stop */
+/* V61: CIC position from the plugin (RHMI data model vehicle.location, text "lat,lon" in CIC units: 2^32 = 360 degrees)
+ * -> SensorEvent{1 LocationData{1 timestamp, 2 latitude_e7, 3 longitude_e7, 4 accuracy_e3}} on the sensor channel.
+ * e7 = raw * 360e7 / 2^32 = (raw * 1.8e9) >> 31. Accuracy is reported as 10 m. Only sent once video runs (the session is
+ * fully up). The plugin delivers about one position per second. Car test: AA navigation followed the car smoothly, also
+ * in tunnels and an underground car park. */
+static void gps_send(aa_t *a)
+{
+    int lat, lon, lat_e7, lon_e7; unsigned long long at; pb_t ev, item;
+    if (!gps_take(&lat, &lon, &at)) return;
+    lat_e7 = (int)(((long long)lat * 1800000000LL) >> 31);
+    lon_e7 = (int)(((long long)lon * 1800000000LL) >> 31);
+    if (lat || lon) {          /* for "Auto (car)" day/night; stays in the CIC, also with gps.txt "off" */
+        if (!g_night.have_pos) g_night.next = 0;
+        g_night.have_pos = 1; g_night.lat = lat_e7 / 1e7; g_night.lon = lon_e7 / 1e7;
+    }
+    if (!a->vframes || g_gps_off) return;
+    memset(&ev, 0, sizeof ev); memset(&item, 0, sizeof item);
+    pb_u(&item, 1, (unsigned long)(at & 0xffffffffUL));
+    pb_s32(&item, 2, lat_e7); pb_s32(&item, 3, lon_e7); pb_u(&item, 4, 10000);
+    pb_msg(&ev, 1, &item);
+    send_msg(a, CH_SENSOR, 0, SENSOR_EVENT, ev.b, ev.n);
+}
 /* v49: send queued iDrive input as InputEventIndication (msg 0x8001, ch 1):
  * {1 timestamp_us, 4 KeyEvent{1 Key{1 keycode, 2 down, 3 meta, 4 longpress}},
  *  6 RelativeEvent{1 Rel{1 keycode, 2 delta}}}. Also projection re-request. */
@@ -993,29 +1031,6 @@ static void input_events(aa_t *a)
         }
         if (kind == CICAA_IN_NIGHT) {
             if (g_night.on && code != AAP_NIGHT_PHONE) { g_night.mode = code; g_night.next = 0; }   /* night_tick sends it */
-            continue;
-        }
-        if (kind == CICAA_IN_LOCATION) {
-            /* V61: CIC position from the plugin (RHMI data model vehicle.location, text
-               "lat,lon" in CIC units: 2^32 = 360 degrees) -> SensorEvent{1 LocationData{
-               1 timestamp, 2 latitude_e7, 3 longitude_e7, 4 accuracy_e3}} on the sensor
-               channel. e7 = raw * 360e7 / 2^32 = (raw * 1.8e9) >> 31. Accuracy is reported
-               as 10 m. Only sent once video runs (the session is fully up). The plugin
-               delivers about one position per second. Car test: AA navigation followed the
-               car smoothly, also in tunnels and an underground car park. */
-            int lat_e7 = (int)(((long long)code * 1800000000LL) >> 31);
-            int lon_e7 = (int)(((long long)val * 1800000000LL) >> 31);
-            if (code || val) {         /* for "Auto (car)" day/night; stays in the CIC, also with gps.txt "off" */
-                if (!g_night.have_pos) g_night.next = 0;
-                g_night.have_pos = 1; g_night.lat = lat_e7 / 1e7; g_night.lon = lon_e7 / 1e7;
-            }
-            if (!a->vframes || g_gps_off) continue;
-            memset(&ev, 0, sizeof ev); memset(&item, 0, sizeof item);
-            ts = mono_us();
-            pb_u(&item, 1, (unsigned long)(ts & 0xffffffffUL));
-            pb_s32(&item, 2, lat_e7); pb_s32(&item, 3, lon_e7); pb_u(&item, 4, 10000);
-            pb_msg(&ev, 1, &item);
-            send_msg(a, CH_SENSOR, 0, SENSOR_EVENT, ev.b, ev.n);
             continue;
         }
         ev.n = outer.n = item.n = 0; /* pb_* appends only the encoded bytes */
@@ -1042,6 +1057,7 @@ static void input_events(aa_t *a)
 static void input_drain(aa_t *a)
 {
     input_events(a);
+    gps_send(a);
     mic_poll(a);
     vack_poll(a);
     {   /* IDR request of a (re)attached cicaalive: answered here, every <= 100 ms. 1.0 only

@@ -7,7 +7,7 @@ Android Auto, **by cable or Wi-Fi**, on the factory screen of a BMW with a **CIC
 extra box: it is a plugin that runs on the CIC itself and works with the iDrive controller, the steering-wheel buttons,
 the speakers and the car's microphone.
 
-Current version: `1.1.4-rc8-wifi8`. This is a community fork, not an official release.
+Current version: `1.1.4-rc8-wifi9`. This is a community fork, not an official release.
 
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
@@ -27,7 +27,7 @@ The plugin adds its pages to the CIC's own menu. Open **CD/Multimedia → Androi
 |---|---|
 | ![Android Auto page: Connect, Disconnect, AA Audio, Logging, Autoconnect, Settings and the current track](docs/images/pages/main.png) | ![Settings page: Language, Day/Night, Volume boost, 30 fps, Wireless, Now Playing, Hold voice](docs/images/pages/settings.png) |
 | **Settings, scrolled down** | **Language** |
-| ![The rest of the Settings page: Hold MENU and the hint to reconnect](docs/images/pages/settings-more.png) | ![Language page: Auto, English, Español, Italiano, Deutsch, Français, Nederlands and more](docs/images/pages/language.png) |
+| ![The rest of the Settings page: Hold MENU, Calls and the hint to reconnect](docs/images/pages/settings-more.png) | ![Language page: Auto, English, Español, Italiano, Deutsch, Français, Nederlands and more](docs/images/pages/language.png) |
 
 Drawings, not photos. The look differs a little between CIC versions.
 
@@ -41,8 +41,9 @@ Drawings, not photos. The look differs a little between CIC versions.
 | [fcischele](https://github.com/fcischele/bmw-cic-androidauto) | Stability fixes, Docker build, emulator, tests, project layout |
 | [mjoliver](https://github.com/mjoliver/bmw-cic-androidauto) | The better AA Audio resampler |
 | [wdijahah and bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) | Video decoder base, display route, many CIC techniques, and the base of `aawifi` |
-| [VelvetyWhite (Emilian Covrig)](https://github.com/VelvetyWhite/bmw-cic-androidauto) | Notes on wireless Android Auto: answering the phone's pings over Bluetooth |
-| [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi) | Limit on nested Bluetooth service replies |
+| [VelvetyWhite (Emilian Covrig)](https://github.com/VelvetyWhite/bmw-cic-androidauto) | Notes on wireless Android Auto: the phone's pings, call sound, a clean stop of the Bluetooth side |
+| [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi) | Limit on nested Bluetooth service replies, sending only the newest GPS position |
+| [Pandza](https://github.com/Pandza) | Android Auto stays on screen during a call |
 | [Wozzify](https://github.com/Wozzify/EWESB-Coder-Cic) | EWESB Coder, for coding the CIC over USB |
 
 Many more people contributed code, translations and car tests: see [CREDITS.md](CREDITS.md).
@@ -53,10 +54,11 @@ Compared with the official 1.1.4-rc8:
 
 **Added**
 - **Wireless Android Auto** with a TP-Link Archer T2UB Nano or T600UB Nano ([guide](docs/guide/wireless.md))
-- **Settings page** on the CIC: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons
+- **Settings page** on the CIC: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons, calls
 - **Language choice:** Auto (follows the CIC), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian
 - **Now playing:** the track title on the plugin page
 - **Hold MENU** for the BMW main menu; **hold the voice button** to return to Android Auto
+- **Calls: stay in AA:** Android Auto stays on screen during a call (optional)
 - **Better sound** with AA Audio, and music returns sooner after a voice prompt
 - **Full uninstaller** that also deletes the logs
 
@@ -79,7 +81,7 @@ Full list: [CHANGELOG.md](CHANGELOG.md).
 | **Car** | Steps aside for reverse camera and PDC, sends the car's GPS position, day and night theme |
 | **Convenience** | Autoconnect, automatic recovery of broken sessions |
 
-Phone calls use the car's Bluetooth, as usual.
+Phone calls use the car's Bluetooth, as usual: keep the phone paired with the car, also with wireless Android Auto.
 
 ## Compatibility
 

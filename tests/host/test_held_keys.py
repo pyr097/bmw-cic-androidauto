@@ -66,8 +66,10 @@ settings = r"""
 #define AAP_NOWPLAYING_OFF "nowplaying.off"
 #define AAP_HOLDVOICE_OFF "holdvoice.off"
 #define AAP_HOLDMENU_OFF "holdmenu.off"
+#define AAP_CALLVIEW_ON "callview.on"
 #include "aap_i18n.h"
-enum { ACTION_BOOST = 102, ACTION_FPS, ACTION_WIRELESS, ACTION_NOWPLAYING, ACTION_HOLDVOICE, ACTION_HOLDMENU,
+enum { ACTION_BOOST = 102, ACTION_FPS, ACTION_WIRELESS, ACTION_NOWPLAYING, ACTION_HOLDVOICE, ACTION_HOLDMENU, ACTION_CALLVIEW = 109,
+       MODEL_TEXT_CALLVIEW = 159, MODEL_CALLVIEW_ON = 170,
        ACTION_LANG_FIRST = 110, MODEL_BTN_SETTINGS = 150, MODEL_BTN_LANG, MODEL_BTN_BOOST, MODEL_TEXT_FPS = 153,
        MODEL_HINT = 158, MODEL_LANG_TEXT = 260, MODEL_FPS_ON = 165, MODEL_LANG_ON = 270 };
 static std::map<unsigned, std::string> text; static std::map<unsigned, bool> on;
@@ -110,6 +112,8 @@ int main() {
     onSetting(&app, ACTION_WIRELESS); assert(file_exists(AAP_AAWIFI_ON) && !file_exists(AAP_WIFI_USEROFF));
     onSetting(&app, ACTION_WIRELESS); assert(!file_exists(AAP_AAWIFI_ON) && file_exists(AAP_WIFI_USEROFF));
     for (unsigned a = ACTION_NOWPLAYING; a <= ACTION_HOLDMENU; ++a) { onSetting(&app, a); assert(!on[MODEL_FPS_ON + a - ACTION_FPS]); }
+    settings_page(&app); assert(!on[MODEL_CALLVIEW_ON] && text[MODEL_TEXT_CALLVIEW] == "Calls: stay in AA");      /* off by default */
+    onSetting(&app, ACTION_CALLVIEW); assert(on[MODEL_CALLVIEW_ON]); onSetting(&app, ACTION_CALLVIEW); assert(!on[MODEL_CALLVIEW_ON]);
     assert(!onSetting(&app, 999));
     return 0;
 }

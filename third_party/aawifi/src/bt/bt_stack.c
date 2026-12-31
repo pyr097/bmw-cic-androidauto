@@ -35,6 +35,7 @@
 #define HCI_OP_AUTH_REQUESTED 0x0411u
 #define HCI_OP_SET_CONN_ENCRYPT 0x0413u
 #define HCI_OP_REMOTE_NAME 0x0419u
+#define HCI_OP_REJECT_SYNC_CONN 0x042au
 #define HCI_OP_IO_CAP_REPLY 0x042bu
 #define HCI_OP_USER_CFM_REPLY 0x042cu
 #define HCI_OP_USER_CFM_NEG_REPLY 0x042du
@@ -53,6 +54,7 @@
 /* HCI event codes */
 #define HCI_EVT_CONN_COMPLETE 0x03u
 #define HCI_EVT_CONN_REQUEST 0x04u
+#define HCI_LINK_ACL 1u /* link type in both; the others (SCO 0, eSCO 2) carry a call's sound */
 #define HCI_EVT_DISCONN_COMPLETE 0x05u
 #define HCI_EVT_AUTH_COMPLETE 0x06u
 #define HCI_EVT_REMOTE_NAME 0x07u
@@ -765,6 +767,18 @@ static void handle_hci_event(struct bt_stack *bt, const uint8_t *evt, size_t len
         uint8_t p_le[6], p_msb[6];
         memcpy(p_le, p, 6);
         bd_from_le(p_le, p_msb);
+        if (p[9] != HCI_LINK_ACL) {
+            /* A call's sound. Nothing here plays it: accepted, the call would be silent (and a SCO link would have
+             * replaced the phone's link below). Refused, the phone keeps it on the car's own hands-free or on itself.
+             * After VelvetyWhite's wireless work (Emilian Covrig). */
+            uint8_t no[7];
+            memcpy(no, p_le, 6);
+            no[6] = 0x0d; /* rejected: limited resources */
+            LOGI(TAG, "a call's sound was offered (link_type=%u): refused, it belongs to the car's own Bluetooth",
+                 (unsigned)p[9]);
+            (void)hci_send_cmd(bt, HCI_OP_REJECT_SYNC_CONN, no, sizeof(no));
+            return;
+        }
         pthread_mutex_lock(&bt->lock);
         int come = may_come_locked(bt, p_msb);
         pthread_mutex_unlock(&bt->lock);
@@ -783,6 +797,8 @@ static void handle_hci_event(struct bt_stack *bt, const uint8_t *evt, size_t len
         memcpy(reply, p_le, 6);
         reply[6] = 0x01; /* remain peripheral */
         (void)hci_send_cmd(bt, HCI_OP_ACCEPT_CONN, reply, sizeof(reply));
+    } else if (code == HCI_EVT_CONN_COMPLETE && plen >= 11 && p[9] != HCI_LINK_ACL) {
+        LOGI(TAG, "call sound link: status=0x%02x", (unsigned)p[0]); /* the end of a refused one; never the phone's link */
     } else if (code == HCI_EVT_CONN_COMPLETE && plen >= 11) {
         uint8_t status = p[0];
         uint16_t handle = le16(p + 1) & 0x0fffu;
@@ -1413,7 +1429,16 @@ void bt_stack_stop(struct bt_stack *bt)
         pthread_join(bt->acl_thread, NULL);
         bt->running = 0;
     }
+    pthread_mutex_lock(&bt->link_lock); /* a stream's user may still be sending */
     reset_link_state(bt);
+    pthread_mutex_unlock(&bt->link_lock);
+    /* The users of the streams run in threads of their own: woken by the reset above, they still touch the stream's
+     * lock on their way out. Freed under them, the program could crash when wireless was switched off or the dongle
+     * pulled with a phone connected (found by VelvetyWhite, Emilian Covrig). */
+    if (bt->cfg.on_streams_ended && !bt->cfg.on_streams_ended(bt->cfg.user)) {
+        LOGW(TAG, "a Bluetooth channel is still in use: its memory is kept");
+        return;
+    }
     for (int i = 0; i < bt->nretired; i++)
         bt_rfcomm_destroy(bt->retired[i]);
     pthread_cond_destroy(&bt->init_cond);

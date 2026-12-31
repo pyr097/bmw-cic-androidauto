@@ -18,7 +18,7 @@ Not the T2U Nano (no Bluetooth) and not the TX10UB Nano (another chip). The phon
 1. Install as usual, then remove the install stick and plug the Wi-Fi stick into the car's USB port.
 2. Restart the CIC and wait about a minute. **Wireless** in **Settings** must be on; it is after installing.
 3. On the phone, open Bluetooth and pair with **BMW AA**. There is no code to compare. It is visible only for the
-   **first 3 minutes**. Missed it? Missed it? Switch **Wireless** off, wait 10 seconds and switch it on again: **BMW AA** is
+   **first 3 minutes**. Missed it? Switch **Wireless** off, wait 10 seconds and switch it on again: **BMW AA** is
    back within about a minute.
 4. The phone gets the Wi-Fi's name and password by itself. Select **Connect** on the plugin page within the next
    minute, or turn on **Autoconnect**.
@@ -28,6 +28,14 @@ first. This time does not count against Connect.
 
 Music: with **AA Audio** off (default) it needs the phone's Bluetooth connection to the car as well. If there is no
 music, turn **AA Audio** on.
+
+## Phone calls
+
+Keep the phone paired with the car's own Bluetooth as well as with **BMW AA**. It stays connected to both: the car's is for
+calls, **BMW AA** starts Android Auto. **BMW AA** refuses the sound of a call. If a call is not on the car's speakers,
+choose the car on the phone's call screen.
+
+With **AA Audio** on, media audio can be off in the phone's settings for the car; leave calls on.
 
 ## With Autoconnect
 

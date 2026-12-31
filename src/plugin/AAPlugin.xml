@@ -43,6 +43,7 @@
       <raAction id="105" />
       <raAction id="106" />
       <raAction id="107" />
+      <raAction id="109" />
       <combinedAction id="122" sync="TRUE">
         <actions>
           <raAction id="110" />
@@ -132,11 +133,13 @@
       <raDataModel id="156" />
       <raDataModel id="157" />
       <raDataModel id="158" />
+      <raDataModel id="159" />
       <raBoolModel id="165" value="FALSE" />
       <raBoolModel id="166" value="FALSE" />
       <raBoolModel id="167" value="FALSE" />
       <raBoolModel id="168" value="FALSE" />
       <raBoolModel id="169" value="FALSE" />
+      <raBoolModel id="170" value="FALSE" />
       <raDataModel id="260" />
       <raDataModel id="261" />
       <raDataModel id="262" />
@@ -190,6 +193,7 @@
           <radiobutton id="46" action="105" text="Now Playing" model="167" textModel="155" />
           <radiobutton id="47" action="106" text="Hold voice: back to AA" model="168" textModel="156" />
           <radiobutton id="48" action="107" text="Hold MENU: BMW menu" model="169" textModel="157" />
+          <radiobutton id="50" action="109" text="Calls: stay in AA" model="170" textModel="159" />
           <label id="49" text="" model="158" />
         </components>
       </hmiState>

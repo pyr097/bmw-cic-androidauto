@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.4-rc8-wifi9 (combined build)
+
+- New in Settings: **Calls: stay in AA** (off by default). When a call makes the CIC open its telephone page, Android Auto
+  stays on screen. The call itself stays on the car's Bluetooth. From [Pandza's](https://github.com/Pandza) change for CIC
+  0947B ([PR 255](https://github.com/josemalm32/bmw-cic-androidauto/pull/255)), here for every CIC whose menus the plugin
+  can switch.
+- Wireless (`aawifi` 0.6): the stick refuses the sound of a phone call, so it belongs to the car's own hands-free. Before,
+  a phone that chose **BMW AA** for a call was silent, and the stick's Bluetooth connection could be lost.
+- Wireless: `aawifi` can no longer crash when Wireless is switched off or the stick is pulled with a phone connected.
+  Both found through [Emilian Covrig's](https://github.com/VelvetyWhite/bmw-cic-androidauto) wireless work.
+- GPS: the phone always gets the newest position, never a row of old ones after a pause (idea:
+  [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi)).
+
 ## 1.1.4-rc8-wifi8 (combined build)
 
 `aawifi` 0.5, with fixes from the CarPlay port:

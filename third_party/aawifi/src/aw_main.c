@@ -33,7 +33,7 @@
 #include "wireless/cp_wireless.h"
 
 #define TAG "aawifi"
-#define AW_VERSION "aawifi 0.5 (BMW AA)"
+#define AW_VERSION "aawifi 0.6 (BMW AA)"
 #define AW_NAME "BMW AA"                     /* Bluetooth name and Wi-Fi SSID */
 #define AW_DIR "/mnt/hbdebug/aap"
 #define AW_STATE_DIR AW_DIR "/aawifi.d"      /* paired phones, Wi-Fi password, EFUSE copy (aawifi itself is the program) */
@@ -423,7 +423,7 @@ static int bt_keep(struct cp_stream *s, struct bt_kept *m)
     return r;
 }
 
-static void *bt_setup_main(void *arg)
+static void *bt_setup_run(void *arg)
 {
     struct cp_stream *s = arg;
     struct cp_wireless *w;
@@ -513,16 +513,53 @@ static void *bt_setup_main(void *arg)
     return NULL;
 }
 
+/* The threads that use a Bluetooth channel, under g_lock: the Bluetooth stack is freed only once they are gone. */
+static int g_bt_users;
+
+static void *bt_setup_main(void *arg)
+{
+    (void)bt_setup_run(arg);
+    pthread_mutex_lock(&g_lock);
+    g_bt_users--;
+    pthread_mutex_unlock(&g_lock);
+    return NULL;
+}
+
+/* While the access point stops: their channels have ended, so they are gone at once; a send to the dongle that is under
+ * way has its time-out first. */
+static int on_streams_ended(void *user)
+{
+    int n = 0;
+    (void)user;
+    for (int i = 0; i < 400; i++) {
+        pthread_mutex_lock(&g_lock);
+        n = g_bt_users;
+        pthread_mutex_unlock(&g_lock);
+        if (n == 0)
+            return 1;
+        sleep_ms(25);
+    }
+    LOGW(TAG, "Bluetooth: %d channel(s) did not end in 10 s", n);
+    return 0;
+}
+
 static void on_rfcomm_ready(void *user, struct cp_stream *stream, const char *peer_mac)
 {
     pthread_t t;
     (void)user;
     (void)peer_mac;
     LOGI(TAG, "Bluetooth: the phone opened Android Auto's channel");
-    if (pthread_create(&t, NULL, bt_setup_main, stream) == 0)
+    pthread_mutex_lock(&g_lock);
+    g_bt_users++;
+    pthread_mutex_unlock(&g_lock);
+    if (pthread_create(&t, NULL, bt_setup_main, stream) == 0) {
         pthread_detach(t);
-    else
+    } else {
+        pthread_mutex_lock(&g_lock);
+        g_bt_users--;
+        pthread_mutex_unlock(&g_lock);
         stream->close(stream);
+    }
 }
 
 static void on_rfcomm_closed(void *user, const char *peer_mac)
@@ -660,6 +697,7 @@ int main(int argc, char **argv)
         cfg.bw_mhz = 40;
         cfg.on_rfcomm_ready = on_rfcomm_ready;
         cfg.on_rfcomm_closed = on_rfcomm_closed;
+        cfg.on_streams_ended = on_streams_ended;
         cfg.on_sta_authorized = on_sta_authorized;
         cfg.on_sta_disconnected = on_sta_disconnected;
         w = cp_wireless_start(wlan, bt, &cfg);

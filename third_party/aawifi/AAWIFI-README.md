@@ -6,6 +6,14 @@ The Android Auto session itself still runs in AAPlugin's libcicaa; aawifi only c
 
 Experimental. How to use it: https://github.com/pyr097/bmw-cic-androidauto/blob/main/docs/guide/wireless.md
 
+## Changes in 0.6
+
+- `bt/bt_stack.c`: a SCO or eSCO link (the sound of a call) is refused. Before it was accepted with nothing to play it, and
+  a SCO link's "connection complete" replaced the phone's own link.
+- `bt/bt_stack.c`, `wireless/cp_wireless.*`, `aw_main.c`: the Bluetooth stack is freed only after the threads that use its
+  channels have ended (`on_streams_ended`). Both learnt from Emilian Covrig's wireless work
+  (https://github.com/VelvetyWhite/bmw-cic-androidauto, branch wireless-draft); no code copied.
+
 ## Changes in 0.5
 
 - `wireless/ap_mlme.*`, `wireless/ap_wpa2.*` as in bmw-cic-mmi's release 2026.12.19 (bc395d98): an unanswered WPA2

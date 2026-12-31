@@ -8,7 +8,7 @@ uninstaller. The car expects nothing else.
 The single source of the version is
 
 ```c
-#define AAP_VERSION "1.1.4-rc8-wifi8"     /* src/common/aap_paths.h */
+#define AAP_VERSION "1.1.4-rc8-wifi9"     /* src/common/aap_paths.h */
 ```
 
 The build reads it and uses it for:
@@ -18,7 +18,7 @@ The build reads it and uses it for:
 - `libcicaa`'s startup line and `/dev/shmem/aap.runtime`;
 - the log header and the reports (`AAINSTALL.TXT`, `AASETTINGS.TXT`, `AAUNINSTALL.TXT`).
 
-Tags look like `v.1.1.4rc8-wifi8`. Bump `AAP_VERSION`, add a `CHANGELOG.md` section, then tag
+Tags look like `v.1.1.4rc8-wifi9`. Bump `AAP_VERSION`, add a `CHANGELOG.md` section, then tag
 the commit.
 
 ## Changelog
