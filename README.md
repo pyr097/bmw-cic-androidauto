@@ -12,6 +12,8 @@ Current version: `1.1.4-rc8-wifi8`. This is a community fork, not an official re
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
 
+**More for the same screen:** live engine data, fault codes and xDrive control, in [more plugins for your CIC](#more-plugins-for-your-cic).
+
 ## How it looks
 
 The plugin adds its pages to the CIC's own menu. Open **CD/Multimedia → Android Auto**:
@@ -91,6 +93,29 @@ The official project has been confirmed on these.
 | B1103-500-1048A, B1009-500-1019C, B1003-500-0947B | E9x LCI |
 
 More CIC versions are supported. [Find your CIC version](docs/guide/cic-version.md).
+
+## More plugins for your CIC
+
+Your CIC can do more than Android Auto. These plugins run on the original screen too, with the iDrive controller, and need no phone.
+They are my versions of the originals by [josemalm32](https://github.com/josemalm32):
+
+| [Live Monitor](https://github.com/pyr097/cic-live-monitor): live engine data | [Live Monitor](https://github.com/pyr097/cic-live-monitor): fault codes |
+| --- | --- |
+| [![Live Monitor: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![Live Monitor: fault codes of the engine](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/faults-list.png)](https://github.com/pyr097/cic-live-monitor#fault-codes) |
+| **[Live Monitor](https://github.com/pyr097/cic-live-monitor): particulate filter** | **[xDrive](https://github.com/pyr097/cic-xdrive): switch it off and on** |
+| [![Live Monitor: particulate filter](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/dpf.png)](https://github.com/pyr097/cic-live-monitor#dpf-history) | [![xDrive: main page](https://raw.githubusercontent.com/pyr097/cic-xdrive/main/docs/images/main.png)](https://github.com/pyr097/cic-xdrive) |
+
+- **[Live Monitor](https://github.com/pyr097/cic-live-monitor)** shows power, torque, boost, temperatures and the particulate filter live, warns you with pop-ups,
+  and reads and clears the fault codes of the car. You can also [design your own screens](https://pyr097.github.io/cic-live-monitor/editor.html).
+- **[xDrive](https://github.com/pyr097/cic-xdrive)** switches xDrive off and on, watches the transfer case and clears DSC faults. Read its warnings first: it
+  changes a safety system, not every car can be switched, and the switching has not yet been confirmed on a car.
+- **[CFW](https://github.com/pyr097/cic-plugin-framework)** is what both run on. It adds an app manager to **Settings** on the CIC. Install it first, or
+  put it on the same stick with them.
+
+CFW and its plugins need a stick of their own: do not mix them with the files of Android Auto.
+**[USB Suite](https://github.com/pyr097/bmw-cic-usb-suite)**, a Windows app, makes the stick for any of these projects, always with the latest versions.
+
+*Pictures rendered on a PC.*
 
 ## Install
 
