@@ -37,6 +37,11 @@ Check these five things first:
 
 ## Step 1. Prepare the USB stick
 
+**Recommended:** let [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite) do this step. It is a Windows app that downloads the
+latest version, formats the stick and checks it. Choose **Android Auto** in it, then go on with [step 2](#step-2-install-in-the-car).
+
+By hand:
+
 1. Download `AAPlugin-<version>.zip` from the [latest release](https://github.com/pyr097/bmw-cic-androidauto/releases/latest). Do not take
    `AAPlugin-Uninstaller`, and do not use the green **Code → Download ZIP** button: that is the source code.
 2. Format the stick as **FAT32**.

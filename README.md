@@ -12,6 +12,9 @@ Current version: `1.1.4-rc8-wifi8`. This is a community fork, not an official re
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
 
+> [!TIP]
+> **Recommended way to install:** [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite), a Windows app that makes the USB stick for you. [How](#recommended-bmw-cic-usb-suite)
+
 **More for the same screen:** live engine data, fault codes and xDrive control, in [more plugins for your CIC](#more-plugins-for-your-cic).
 
 ## How it looks
@@ -119,6 +122,26 @@ CFW and its plugins need a stick of their own: do not mix them with the files of
 
 ## Install
 
+The CIC must have `REMOTE_HMI` coded as `aktiv`. Details: [installation guide](docs/guide/install.md).
+
+### Recommended: BMW CIC USB Suite
+
+[BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite) is a free app for Windows 10 and 11 that makes the stick for you, always with the latest
+version. Nothing to extract, and nothing to install on the PC.
+
+[![USB Suite: Android Auto](https://raw.githubusercontent.com/pyr097/bmw-cic-usb-suite/main/docs/images/android-auto.png)](https://github.com/pyr097/bmw-cic-usb-suite)
+
+1. **[Download BMW-CIC-USB-Suite.exe](https://github.com/pyr097/bmw-cic-usb-suite/releases/latest/download/BMW-CIC-USB-Suite.exe)** and open it. If Windows says it protected your PC, press
+   **More info > Run anyway**: the app is not signed.
+2. Choose **Android Auto**.
+3. Insert a USB stick, tick the red box and press **Erase and make stick**. **Everything on the stick is erased.**
+4. With the CIC fully started, plug in the stick and wait until the CIC restarts by itself. Then unplug it, plug in your phone, and open
+   **Multimedia → Android Auto**.
+
+To remove it, make a stick in the **Uninstall** tab of the app. It offers both uninstallers below.
+
+### By hand, with the ZIP
+
 **Download the zips from the [latest release](https://github.com/pyr097/bmw-cic-androidauto/releases/latest)**, or [build them yourself](#building). Do not use the green
 **Code → Download ZIP** button: that is the source code.
 
@@ -126,8 +149,6 @@ CFW and its plugins need a stick of their own: do not mix them with the files of
 2. Start the car and wait until the CIC has **fully started**.
 3. Plug in the stick and wait until the CIC restarts by itself.
 4. Unplug the stick, plug in your phone, and open **Multimedia → Android Auto**.
-
-The CIC must have `REMOTE_HMI` coded as `aktiv`. Details: [installation guide](docs/guide/install.md).
 
 **Remove it** with one of these sticks:
 
