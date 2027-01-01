@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.4-rc8-wifi11 (combined build)
+
+- The last line of the plugin page is never empty: **Now Playing: Nothing** when no song plays. On the Settings page it
+  shows the version.
+- USB: when the CIC's USB program hangs and cannot be ended, USB stays off and the page says "USB off: restart the CIC". A
+  video message that is too large can no longer write past its memory. Both by
+  [MajSzymon](https://github.com/MajSzymon) ([PR 261](https://github.com/josemalm32/bmw-cic-androidauto/pull/261)).
+- Wireless (`aawifi` 0.8): `wifichannel.txt` on the install stick sets the Wi-Fi channel, `36` or `149`, for phones that do
+  not see the network. From [frvnzz's](https://github.com/frvnzz/bmw-cic-mmi) change for CarPlay.
+- A long log line can no longer write past its buffer (found by frvnzz in the CarPlay port).
+
 ## 1.1.4-rc8-wifi10 (combined build)
 
 - Clearer wireless log (`aawifi` 0.7). It says why the stick is not found (the CIC's USB is not up yet, or which other

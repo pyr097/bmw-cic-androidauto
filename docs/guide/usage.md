@@ -17,7 +17,7 @@ Not installed yet? Start with the [installation guide](install.md).
 | **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in or on the Wi-Fi. Off by default; your choice is saved |
 | **Settings** | See below |
 
-The last line shows the state of the connection, or the track that is playing.
+The last line shows the state of the connection, or the track that is playing (**Now Playing: Nothing** when there is none).
 
 ## The Settings page
 

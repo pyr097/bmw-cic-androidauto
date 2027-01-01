@@ -74,6 +74,7 @@ Look for the last of these lines in `aawifi.log`:
 | `dongle not opened (no Bluetooth ...` | The stick's Bluetooth was busy; it is tried again every 10 s |
 | `still in 0bda:1a2b CD-ROM mode` | The stick starts as a CD-ROM and is being switched over: wait up to 2 minutes. If it stays, plug it in again |
 | `Wi-Fi/Bluetooth start failed at` | Firmware or stick; it is tried again every 10 s |
+| `access point sent`, but the phone never joins the Wi-Fi | The phone may not see the channel: try [`wifichannel.txt`](settings.md) with `149` |
 | `ready: Wi-Fi ok, Bluetooth ok` and nothing after | No phone came: check that it is paired with **BMW AA** |
 | `access point sent` and nothing after | The phone did not join the Wi-Fi (5 GHz, channel 36) |
 | `WPA2 M1 not answered` or `WPA2 M3 not answered` | The phone is slow to sign in to the Wi-Fi: it is asked again, four times in all |

@@ -67,6 +67,7 @@ settings = r"""
 #define AAP_HOLDVOICE_OFF "holdvoice.off"
 #define AAP_HOLDMENU_OFF "holdmenu.off"
 #define AAP_CALLVIEW_ON "callview.on"
+#define AAP_VERSION "9"
 #include "aap_i18n.h"
 enum { ACTION_BOOST = 102, ACTION_FPS, ACTION_WIRELESS, ACTION_NOWPLAYING, ACTION_HOLDVOICE, ACTION_HOLDMENU, ACTION_CALLVIEW = 109,
        MODEL_TEXT_CALLVIEW = 159, MODEL_CALLVIEW_ON = 170,
@@ -103,12 +104,12 @@ int main() {
     onSetting(&app, ACTION_LANG_FIRST + 1);
     /* defaults */
     assert(!on[MODEL_FPS_ON] && !on[MODEL_FPS_ON + 1] && on[MODEL_FPS_ON + 2] && on[MODEL_FPS_ON + 3] && on[MODEL_FPS_ON + 4]);
-    assert(text[MODEL_BTN_BOOST] == "Volume boost: Off" && text[MODEL_HINT] == "");
+    assert(text[MODEL_BTN_BOOST] == "Volume boost: Off" && text[MODEL_HINT] == "AAPlugin 9");
     onSetting(&app, ACTION_BOOST); assert(text[MODEL_BTN_BOOST] == "Volume boost: +4.5 dB");
     onSetting(&app, ACTION_BOOST); assert(boost_level() == 2);
     onSetting(&app, ACTION_BOOST); assert(boost_level() == 0 && !file_exists(AAP_BOOST_LVL));
     g_aa_polling = 1; onSetting(&app, ACTION_FPS); assert(on[MODEL_FPS_ON] && text[MODEL_HINT] == "Reconnect to apply");
-    g_aa_polling = 0; settings_page(&app); assert(text[MODEL_HINT] == "");
+    g_aa_polling = 0; settings_page(&app); assert(text[MODEL_HINT] == "AAPlugin 9");
     onSetting(&app, ACTION_WIRELESS); assert(file_exists(AAP_AAWIFI_ON) && !file_exists(AAP_WIFI_USEROFF));
     onSetting(&app, ACTION_WIRELESS); assert(!file_exists(AAP_AAWIFI_ON) && file_exists(AAP_WIFI_USEROFF));
     for (unsigned a = ACTION_NOWPLAYING; a <= ACTION_HOLDMENU; ++a) { onSetting(&app, a); assert(!on[MODEL_FPS_ON + a - ACTION_FPS]); }

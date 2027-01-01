@@ -27,7 +27,8 @@ It would not work the way it does without the people below. Thank you!
 | [@K2xan](https://github.com/K2xan) | F10 profile (B1107-501-1123Q) |
 | [@0lfu](https://github.com/0lfu) | Ideas for the menu in the CIC language, dropping the stale microphone backlog and compiler warnings |
 | [@DutchE91](https://github.com/DutchE91) | Dutch and Polish texts |
-| [@frvnzz](https://github.com/frvnzz) | French (fr-CA) and Spanish (es-US) texts, c64avc fixes and host check on macOS, stuck DSP and hidden display fixes |
+| [@frvnzz](https://github.com/frvnzz) | French (fr-CA) and Spanish (es-US) texts, c64avc fixes and host check on macOS, stuck DSP and hidden display fixes, the Wi-Fi channel setting, the log line fix |
+| [@MajSzymon](https://github.com/MajSzymon) | USB safety fixes ([PR 261](https://github.com/josemalm32/bmw-cic-androidauto/pull/261)) |
 | [@AdamOnDrive](https://github.com/AdamOnDrive) | Code audit (issue 202): voice thread, clock-independent waits, installer and DSP image fixes |
 | [@ChadS24](https://github.com/ChadS24) | Out-of-bounds fix for short ADTS audio units |
 | [@Skluks](https://github.com/Skluks) | DSP reboot when it never answers Start |

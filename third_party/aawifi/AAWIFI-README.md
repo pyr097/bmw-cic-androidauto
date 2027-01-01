@@ -6,6 +6,11 @@ The Android Auto session itself still runs in AAPlugin's libcicaa; aawifi only c
 
 Experimental. How to use it: https://github.com/pyr097/bmw-cic-androidauto/blob/main/docs/guide/wireless.md
 
+## Changes in 0.8
+
+- `aw_main.c`: the channel comes from `/mnt/hbdebug/aap/wifichannel.txt` (36 or 149; no file: 36). After frvnzz's change for
+  CarPlay (https://github.com/frvnzz/bmw-cic-mmi, commit 621438a).
+
 ## Changes in 0.7
 
 - The log says what io-usb reports while the dongle is missing, which part of it did not open, when everything is ready,

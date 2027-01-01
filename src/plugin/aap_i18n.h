@@ -132,6 +132,7 @@ static const char* const kAapTexts[] = {
  AAP_ROW("30 fps", "30 fps", "30 fps", "30 ips", "30 fps", "30 fps", "30 fps", "30 kl./s", "30 кадр/с"),
  AAP_ROW("Wireless", "Inalámbrico", "Kabellos", "Sans fil", "Wireless", "Draadloos", "Sem fios", "Bezprzewodowo", "Беспроводной"),
  AAP_ROW("Now Playing", "Sonando", "Läuft gerade", "En lecture", "In riproduzione", "Speelt nu", "A tocar", "Teraz gra", "Сейчас играет"),
+ AAP_ROW("Nothing", "Nada", "Nichts", "Rien", "Niente", "Niets", "Nada", "Nic", "Ничего"),
  AAP_ROW("Hold voice: back to AA", "Mantener voz: volver a AA", "Sprachtaste halten: zu AA", "Maintenir voix : retour AA", "Tieni voce: torna ad AA", "Spraakknop vasthouden: AA", "Manter voz: voltar ao AA", "Przytrzymaj głos: AA", "Удерж. голос: в AA"),
  AAP_ROW("Hold MENU: BMW menu", "Mantener MENU: menú BMW", "MENU halten: BMW-Menü", "Maintenir MENU : menu BMW", "Tieni MENU: menu BMW", "MENU vasthouden: BMW-menu", "Manter MENU: menu BMW", "Przytrzymaj MENU: menu BMW", "Удерж. MENU: меню BMW"),
  AAP_ROW("Calls: stay in AA", "Llamadas: seguir en AA", "Anrufe: in AA bleiben", "Appels : rester dans AA", "Chiamate: resta in AA", "Gesprekken: in AA blijven", "Chamadas: ficar no AA", "Rozmowy: zostań w AA", "Звонки: остаться в AA"),

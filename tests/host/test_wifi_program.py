@@ -82,6 +82,8 @@ static char lines[65536]; static pthread_mutex_t lm = PTHREAD_MUTEX_INITIALIZER;
 static int logged(const char *what) { int k = 0, f = open(AW_LOG, O_RDONLY); char *p; ssize_t n; assert(f >= 0); n = read(f, lines, sizeof lines - 1); close(f); lines[n > 0 ? n : 0] = 0;
     for (p = lines; (p = strstr(p, what)); ++p) ++k; return k; }
 int main(void) {
+    { FILE *f; assert(wifi_channel() == 36); f = fopen(AW_CHANNEL_TXT, "w"); fputs("149\r\n", f); fclose(f); assert(wifi_channel() == 149);
+      f = fopen(AW_CHANNEL_TXT, "w"); fputs("6", f); fclose(f); assert(wifi_channel() == 36); f = fopen(AW_CHANNEL_TXT, "w"); fclose(f); assert(wifi_channel() == 36); unlink(AW_CHANNEL_TXT); }
     test_pings(); test_log(); fclose(fopen(AW_LOGS_ON, "w"));
     pthread_t t; struct sockaddr_in a = {.sin_family = AF_INET}; int c; unsigned gen; char b[8]; int64_t t0;
     on(0); assert(aawifi_main(0, 0) == 0 && !opens);

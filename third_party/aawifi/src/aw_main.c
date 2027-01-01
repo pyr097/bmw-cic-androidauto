@@ -33,10 +33,11 @@
 #include "wireless/cp_wireless.h"
 
 #define TAG "aawifi"
-#define AW_VERSION "aawifi 0.7 (BMW AA)"
+#define AW_VERSION "aawifi 0.8 (BMW AA)"
 #define AW_NAME "BMW AA"                     /* Bluetooth name and Wi-Fi SSID */
 #define AW_DIR "/mnt/hbdebug/aap"
 #define AW_STATE_DIR AW_DIR "/aawifi.d"      /* paired phones, Wi-Fi password, EFUSE copy (aawifi itself is the program) */
+#define AW_CHANNEL_TXT AW_DIR "/wifichannel.txt" /* the 5 GHz channel, 36 or 149; no file: 36 (installer, from the stick) */
 #define AW_LOGS_ON AW_DIR "/logs.on"         /* the AA plugin's "Logging" switch */
 #define AW_LOG AW_DIR "/logs/aawifi.log"
 #define AW_LOG_MAX (1024 * 1024)
@@ -47,6 +48,22 @@
 #define AW_STALE_MS 15000                    /* a claimed connection nobody reads this long: its client is gone */
 #define AW_JOINED_MS 10000                   /* on the Wi-Fi this long without opening Android Auto: logged */
 #define AW_PAGE_MS 20000                     /* a known phone is called this often while none is here */
+
+/* The channel of the access point, read each time it starts. Only these two: the 40 MHz channel is made with the one
+ * above. Some phones do not see 36 (found and solved by frvnzz for CarPlay, bmw-cic-mmi 621438a). */
+static uint8_t wifi_channel(void)
+{
+    FILE *f = fopen(AW_CHANNEL_TXT, "r");
+    int v = 36;
+    if (!f)
+        return 36;
+    if (fscanf(f, "%d", &v) != 1 || (v != 36 && v != 149)) {
+        LOGW(TAG, "wifichannel.txt ignored: 36 or 149 expected");
+        v = 36;
+    }
+    fclose(f);
+    return (uint8_t)v;
+}
 
 /* ---- log ---- */
 
@@ -707,7 +724,7 @@ int main(int argc, char **argv)
         cfg.name = AW_NAME;
         cfg.fw_dir = fw_dir();
         cfg.state_dir = AW_STATE_DIR;
-        cfg.channel = 36;
+        cfg.channel = wifi_channel();
         cfg.bw_mhz = 40;
         cfg.on_rfcomm_ready = on_rfcomm_ready;
         cfg.on_rfcomm_closed = on_rfcomm_closed;

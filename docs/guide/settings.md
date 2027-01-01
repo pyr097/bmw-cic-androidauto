@@ -22,6 +22,7 @@ word, and plug the stick in again.
 | `video.txt` | `margin_w margin_h [dpi]`, see below | `80 120 140` |
 | `keymap.txt` | Lines `cic_key android_key`, for example `12 22` | built-in map |
 | `aawifi.off` | Empty file: [wireless Android Auto](wireless.md) off, the TP-Link stick is left alone. The **Wireless** switch on the Settings page does the same, and is kept when you update | wireless on |
+| `wifichannel.txt` | `149`: another Wi-Fi channel for [wireless Android Auto](wireless.md), if the phone does not see the network. Only `36` or `149`, and only where it is allowed. Used from the next start of the CIC | `36` |
 | `dra300_packs.txt` | Delay of the music with AA Audio | built-in |
 | `connector.txt` | Menu connection, for example `0`, `124` or `136` (a change restarts the CIC). Only if the [menu entry is missing](troubleshooting.md#the-android-auto-entry-is-missing) | detected |
 

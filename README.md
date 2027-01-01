@@ -7,7 +7,7 @@ Android Auto, **by cable or Wi-Fi**, on the factory screen of a BMW with a **CIC
 extra box: it is a plugin that runs on the CIC itself and works with the iDrive controller, the steering-wheel buttons,
 the speakers and the car's microphone.
 
-Current version: `1.1.4-rc8-wifi10`. This is a community fork, not an official release.
+Current version: `1.1.4-rc8-wifi11`. This is a community fork, not an official release.
 
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
@@ -44,6 +44,8 @@ Drawings, not photos. The look differs a little between CIC versions.
 | [VelvetyWhite (Emilian Covrig)](https://github.com/VelvetyWhite/bmw-cic-androidauto) | Notes on wireless Android Auto: the phone's pings, call sound, a clean stop of the Bluetooth side |
 | [zedspeirs-main](https://github.com/zedspeirs-main/bmw-cic-mmi) | Limit on nested Bluetooth service replies, sending only the newest GPS position |
 | [Pandza](https://github.com/Pandza) | Android Auto stays on screen during a call |
+| [MajSzymon](https://github.com/MajSzymon) | USB safety fixes: a hanging USB program, too large video messages |
+| [frvnzz](https://github.com/frvnzz/bmw-cic-mmi) | The Wi-Fi channel setting, the log line fix |
 | [Wozzify](https://github.com/Wozzify/EWESB-Coder-Cic) | EWESB Coder, for coding the CIC over USB |
 
 Many more people contributed code, translations and car tests: see [CREDITS.md](CREDITS.md).

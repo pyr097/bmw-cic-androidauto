@@ -115,7 +115,9 @@ static int alog(const char* s) {
 }
 static void alog_val(const char* tag, int value) {
     if (!g_logs) return;
-    char b[112]; unsigned n = put_str(b, 0, tag); n = put_str(b, n, "="); n = put_int(b, n, value); b[n] = 0; alog(b);
+    char b[160]; unsigned n = 0;
+    while (tag[n] && n < sizeof b - 16) { b[n] = tag[n]; ++n; }      /* 16: "=", the number and the end */
+    n = put_str(b, n, "="); n = put_int(b, n, value); b[n] = 0; alog(b);
 }
 
 /* ---------------- UI: serialise worker-thread updates ---------------- */
@@ -2215,14 +2217,21 @@ typedef int (*fn_media)(char*, unsigned);
 static fn_media g_aa_media = 0;
 static char g_media_shown[220];        /* "Now Playing: artist - title" while it replaces the status */
 static void show_step(bmw::PluginApp* app, const char* key);
-/* The status line: the song while AA runs with a picture (Settings page: Now Playing), else the startup step. */
+/* "Now Playing: <what>"; what = 0: nothing plays. */
+static void now_playing_line(char (&line)[220], const char* what) {
+    unsigned n = put_str(line, 0, tr("Now Playing"));
+    n = put_str(line, n, ": "); n = put_str(line, n, what ? what : tr("Nothing")); line[n] = 0;
+}
+/* The status line: the song while AA runs with a picture (Settings page: Now Playing), else the startup step. Connected
+ * without a song it says that nothing plays. */
 static void show_status(bmw::PluginApp* app, const char* step, bool picture) {
     char med[160];
-    if (picture && g_aa_media && !file_exists(AAP_NOWPLAYING_OFF) && g_aa_media(med, sizeof med) > 0) {
-        char line[220]; unsigned n = put_str(line, 0, tr("Now Playing"));
-        n = put_str(line, n, ": "); n = put_str(line, n, med); line[n] = 0;
+    const bool song = picture && g_aa_media && !file_exists(AAP_NOWPLAYING_OFF);
+    const bool title = song && g_aa_media(med, sizeof med) > 0;
+    if (title || (song && str_eq(step, "AA connected 100%"))) {
+        char line[220]; now_playing_line(line, title ? med : 0);
         if (!str_eq(g_media_shown, line)) {
-            for (unsigned i = 0; i <= n; ++i) g_media_shown[i] = line[i];
+            g_media_shown[put_str(g_media_shown, 0, line)] = 0;
             g_status_key = "";
             ui(app, MODEL_STATUS, line);
         }
@@ -2235,6 +2244,13 @@ static void show_step(bmw::PluginApp* app, const char* key) {
     if (str_eq(g_status_key, key)) return;
     g_status_key = key;
     ui(app, MODEL_STATUS, key);
+}
+/* The same again, for a new language or page. Nothing started since the CIC did: not an empty line. */
+static void status_again(bmw::PluginApp* app) {
+    if (g_media_shown[0]) ui(app, MODEL_STATUS, g_media_shown);
+    else if (g_status_key[0]) ui(app, MODEL_STATUS, g_status_key);
+    else if (file_exists(AAP_NOWPLAYING_OFF)) ui(app, MODEL_STATUS, "AA disconnected");
+    else { char line[220]; now_playing_line(line, 0); ui(app, MODEL_STATUS, line); }
 }
 static bool status_prefix(const char* text, const char* prefix) {
     while (*prefix) if (*text++ != *prefix++) return false;
@@ -2341,9 +2357,10 @@ static void aa_poll_body() {
     auto_end(picture);
     snap(g_aa_status(), st, sizeof st);
     g_media_shown[0] = 0;
-    show_step(app, g_user_off ? "AA disconnected" : g_recover_n ? "Reconnecting phone" :
+    /* "No USB power" before the recovery: an io-usb that did not end is not tried again. */
+    show_step(app, g_user_off ? "AA disconnected" : str_eq(st, "No USB power") ? "USB off: restart the CIC" :
+                   g_recover_n ? "Reconnecting phone" :
                    str_eq(st, "No phone") ? "Check the phone cable" :
-                   str_eq(st, "No USB power") ? "USB off: restart the CIC" :
                    str_eq(st, "Session ended") ? "AA disconnected" : "Unable to start AA");
     g_aa_polling = 0;
     status_line(app);                  /* Disconnect hidden again */
@@ -2472,7 +2489,7 @@ static void settings_page(bmw::PluginApp* app) {
     ui(app, MODEL_TEXT_CALLVIEW, "Calls: stay in AA");
     for (int i = 0; i < LANG_CHOICES; ++i) ui(app, MODEL_LANG_TEXT + i, kLangName[i]);
     if (!g_aa_polling) g_reconnect_hint = 0;
-    ui(app, MODEL_HINT, g_reconnect_hint ? "Reconnect to apply" : "");
+    ui(app, MODEL_HINT, g_reconnect_hint ? "Reconnect to apply" : "AAPlugin " AAP_VERSION);
     UiGuard g;
     app->updateModel(MODEL_FPS_ON, file_exists(AAP_FPS30_ON) != 0);
     app->updateModel(MODEL_FPS_ON + 1, file_exists(AAP_AAWIFI_ON) != 0);
@@ -2543,7 +2560,7 @@ static void status_line(bmw::PluginApp* app) {
         bmw::Parcel visible(g_aa_polling != 0);
         app->setProperty(BTN_DISCONNECT, 3, visible);
     }
-    ui(app, MODEL_STATUS, g_media_shown[0] ? g_media_shown : g_status_key);
+    status_again(app);
 }
 static void language_activate(bmw::PluginApp* app);
 static bool onPageFocus(void* obj, const KeyMap&) {
