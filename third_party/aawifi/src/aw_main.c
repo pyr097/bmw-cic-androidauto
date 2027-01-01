@@ -33,7 +33,7 @@
 #include "wireless/cp_wireless.h"
 
 #define TAG "aawifi"
-#define AW_VERSION "aawifi 0.6 (BMW AA)"
+#define AW_VERSION "aawifi 0.7 (BMW AA)"
 #define AW_NAME "BMW AA"                     /* Bluetooth name and Wi-Fi SSID */
 #define AW_DIR "/mnt/hbdebug/aap"
 #define AW_STATE_DIR AW_DIR "/aawifi.d"      /* paired phones, Wi-Fi password, EFUSE copy (aawifi itself is the program) */
@@ -45,6 +45,7 @@
 #define AW_IO_USB "/dev/io-usb/io-usb"
 #define AW_AP_IP "192.168.50.1"
 #define AW_STALE_MS 15000                    /* a claimed connection nobody reads this long: its client is gone */
+#define AW_JOINED_MS 10000                   /* on the Wi-Fi this long without opening Android Auto: logged */
 #define AW_PAGE_MS 20000                     /* a known phone is called this often while none is here */
 
 /* ---- log ---- */
@@ -103,6 +104,7 @@ static unsigned g_gen;          /* counts connections */
 static int64_t g_last_io;       /* last request of the client that claimed it */
 static struct cp_wireless *g_w; /* the running access point, or NULL */
 static int g_starting;          /* a dongle is there, its Wi-Fi is not up yet (it can still be a CD-ROM): published */
+static int64_t g_joined_at;     /* a phone joined the Wi-Fi then and did not open Android Auto yet; 0: none, or logged */
 static int g_chid = -1;         /* our channel for libcicaa's requests */
 static int g_pubfd = -1;        /* AW_IPC_FILE, kept open: rewritten in place at each change of state */
 
@@ -163,6 +165,7 @@ static void *accept_main(void *arg)
         gen = ++g_gen;
         g_state = AW_ST_READY;
         g_last_io = mono_ms();
+        g_joined_at = 0;
         state_publish();
         pthread_mutex_unlock(&g_lock);
         if (old >= 0)
@@ -574,6 +577,9 @@ static void on_sta_authorized(void *user, const uint8_t sta[6])
     (void)user;
     (void)sta;
     LOGI(TAG, "a phone joined the Wi-Fi");
+    pthread_mutex_lock(&g_lock);
+    g_joined_at = g_state == AW_ST_NONE ? mono_ms() : 0;
+    pthread_mutex_unlock(&g_lock);
 }
 
 static void on_sta_disconnected(void *user, const uint8_t sta[6], int why)
@@ -581,6 +587,9 @@ static void on_sta_disconnected(void *user, const uint8_t sta[6], int why)
     (void)user;
     (void)sta;
     LOGI(TAG, "a phone left the Wi-Fi (%d)", why);
+    pthread_mutex_lock(&g_lock);
+    g_joined_at = 0;
+    pthread_mutex_unlock(&g_lock);
 }
 
 /* ---- main ---- */
@@ -647,7 +656,8 @@ static const char *fw_dir(void)
 int main(int argc, char **argv)
 {
     int64_t next_page = 0;
-    int said_wait = 0;
+    char said_wait[128] = "";   /* what the last "waiting for the dongle" line said */
+    int waits = 0;
     (void)argc;
     (void)argv;
     if (access(AW_ON_FILE, F_OK) != 0)
@@ -670,20 +680,24 @@ int main(int argc, char **argv)
 
         if (access(AW_ON_FILE, F_OK) != 0)
             break;
-        if (access(AW_IO_USB, F_OK) != 0 || !cp_rtl_qnx_probe(400)) {
-            if (!said_wait) {
-                LOGI(TAG, "waiting for the TP-Link dongle");
-                said_wait = 1;
+        int usb = access(AW_IO_USB, F_OK) == 0;
+        if (!usb || !cp_rtl_qnx_probe(400)) {
+            const char *seen = usb ? cp_rtl_qnx_seen() : "the CIC's USB is not up yet";
+            if (strcmp(seen, said_wait) != 0 && waits < 20) { /* again only when it changes */
+                snprintf(said_wait, sizeof(said_wait), "%s", seen);
+                LOGI(TAG, "waiting for the TP-Link dongle (%s)", said_wait);
+                waits++;
             }
             sleep_ms(3000);
             continue;
         }
-        said_wait = 0;
+        said_wait[0] = 0;
+        waits = 0;
         LOGI(TAG, "dongle found: starting Wi-Fi and Bluetooth");
         starting_set(1);
         rtl = cp_rtl_qnx_open(mono_ms() + 15000, switched_off, &wlan, &bt);
         if (!rtl || !wlan || !bt) {
-            LOGW(TAG, "dongle not opened (%s): again in 10 s", !rtl ? "USB" : "Wi-Fi or Bluetooth part missing");
+            LOGW(TAG, "dongle not opened (%s): again in 10 s", !rtl ? "its Wi-Fi part, see above" : !bt ? "no Bluetooth: a phone could not start" : "no Wi-Fi");
             if (rtl)
                 cp_rtl_qnx_close(rtl);
             retry_wait();
@@ -717,6 +731,8 @@ int main(int argc, char **argv)
         g_w = w;
         pthread_mutex_unlock(&g_lock);
         starting_set(0);
+        LOGI(TAG, "ready: Wi-Fi ok, Bluetooth ok, network '%s' on channel %d; waiting for a phone", cp_wireless_ssid(w),
+             cfg.channel);
         cp_wireless_clear_manual_disconnect(w);
         next_page = 0;
         while (!cp_wireless_dongle_gone(w) && access(AW_ON_FILE, F_OK) == 0) {
@@ -724,11 +740,18 @@ int main(int argc, char **argv)
             int state;
             unsigned gen;
             int64_t last;
+            int idle = 0;
             pthread_mutex_lock(&g_lock);
             state = g_state;
             gen = g_gen;
             last = g_last_io;
+            if (g_joined_at && now - g_joined_at >= AW_JOINED_MS) {
+                idle = state == AW_ST_NONE;
+                g_joined_at = 0;
+            }
             pthread_mutex_unlock(&g_lock);
+            if (idle)
+                LOGW(TAG, "the phone is on the Wi-Fi for %d s and has not opened Android Auto", AW_JOINED_MS / 1000);
             if (state == AW_ST_CLAIMED && now - last > AW_STALE_MS)
                 conn_drop(gen, "nobody reads it (HmiMain restarted?)");
             if (state == AW_ST_NONE && now >= next_page) {
@@ -742,6 +765,7 @@ int main(int argc, char **argv)
             unsigned cur;
             pthread_mutex_lock(&g_lock);
             g_w = NULL;
+            g_joined_at = 0;
             cur = g_gen;
             pthread_mutex_unlock(&g_lock);
             conn_drop(cur, "the access point stops");

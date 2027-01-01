@@ -54,7 +54,7 @@ code = r"""
 #include "driver.c"
 #include <assert.h>
 #include <stdarg.h>
-enum { CD = 1, WLAN, BT };
+enum { CD = 1, WLAN, BT, OTHER, NOTHING };
 static struct usbd_connection conn; static usbd_funcs_t *cb; static pthread_mutex_t bus = PTHREAD_MUTEX_INITIALIZER;
 static int mode;                 /* what is plugged in: CD, or WLAN (the composite device) */
 static int busy, umass_at, ejects, umass_ejects, deaf, off, gen; static int64_t t0;
@@ -66,11 +66,14 @@ static usbd_device_instance_t inst(int kind) {
     return i;
 }
 static void tell(int on) {
-    int k; for (k = mode == CD ? CD : WLAN; k <= (mode == CD ? CD : BT); ++k) { usbd_device_instance_t i = inst(k); if (cb) (on ? cb->insertion : cb->removal)(&conn, &i); }
+    int k; if (mode == NOTHING) return;
+    if (mode == OTHER) { for (k = 0; k < 3; ++k) { usbd_device_instance_t i; memset(&i, 0, sizeof i); i.path = 1; i.devno = 2 + k / 2; i.iface = k % 2;
+        i.ident.vendor = k < 2 ? 0x0424 : 0x058f; i.ident.device = k < 2 ? 0x2512 : 0x6387; if (on && cb) cb->insertion(&conn, &i); } return; }
+    for (k = mode == CD ? CD : WLAN; k <= (mode == CD ? CD : BT); ++k) { usbd_device_instance_t i = inst(k); if (cb) (on ? cb->insertion : cb->removal)(&conn, &i); }
 }
 static void *switch_main(void *a) { (void)a; sleep_ms(40); tell(0); pthread_mutex_lock(&bus); mode = WLAN; ++gen; pthread_mutex_unlock(&bus); sleep_ms(20); tell(1); return 0; }
 static void ejected(void) { pthread_t t; if (deaf) { --deaf; return; } pthread_create(&t, 0, switch_main, 0); pthread_detach(t); }
-int usbd_connect(usbd_connect_parm_t *p, struct usbd_connection **c) { cb = p->funcs; *c = &conn; tell(1); return 0; }
+static int refuse; int usbd_connect(usbd_connect_parm_t *p, struct usbd_connection **c) { if (refuse) return EBUSY; cb = p->funcs; *c = &conn; tell(1); return 0; }
 int usbd_disconnect(struct usbd_connection *c) { (void)c; cb = 0; return 0; }
 int usbd_attach(struct usbd_connection *c, usbd_device_instance_t *i, size_t n, struct usbd_device **d) {
     (void)c; (void)n; if (i->ident.device == 0x1a2b && busy) { if (busy > 0) --busy; return EBUSY; }
@@ -113,6 +116,10 @@ static int run(int what, int held, int umass, int no_ear, int off_at) {
     if (r) { assert(w && b); cp_rtl_qnx_close(r); } sleep_ms(150); return r ? ms : -1 - ms;
 }
 int main(void) {
+    /* no dongle: the log can say what is there instead */
+    mode = OTHER; assert(!cp_rtl_qnx_probe(60) && !strcmp(cp_rtl_qnx_seen(), "USB works, other devices: 0424:2512 058f:6387"));
+    mode = NOTHING; assert(!cp_rtl_qnx_probe(60) && !strcmp(cp_rtl_qnx_seen(), "USB works, no device on it"));
+    refuse = 1; assert(!cp_rtl_qnx_probe(60) && !strcmp(cp_rtl_qnx_seen(), "the CIC's USB does not answer yet")); refuse = 0;
     assert(run(WLAN, 0, 0, 0, 0) >= 0 && !ejects && !umass_ejects);                 /* a T2UB Nano that is Wi-Fi at once */
     assert(run(CD, 0, 0, 0, 0) >= 0 && ejects == 1);                                /* a CD-ROM nobody holds */
     assert(run(CD, 4, 0, 0, 0) >= 0 && ejects == 1);                                /* looked at by the CIC for a moment */

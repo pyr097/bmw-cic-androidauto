@@ -6,6 +6,12 @@ The Android Auto session itself still runs in AAPlugin's libcicaa; aawifi only c
 
 Experimental. How to use it: https://github.com/pyr097/bmw-cic-androidauto/blob/main/docs/guide/wireless.md
 
+## Changes in 0.7
+
+- The log says what io-usb reports while the dongle is missing, which part of it did not open, when everything is ready,
+  and when a phone stays on the Wi-Fi for 10 s without opening Android Auto. Idea: Emilian Covrig's wireless work
+  (https://github.com/VelvetyWhite/bmw-cic-androidauto, branch wireless-draft); no code copied.
+
 ## Changes in 0.6
 
 - `bt/bt_stack.c`: a SCO or eSCO link (the sound of a call) is refused. Before it was accepted with nothing to play it, and

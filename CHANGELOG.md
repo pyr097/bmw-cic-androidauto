@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4-rc8-wifi10 (combined build)
+
+- Clearer wireless log (`aawifi` 0.7). It says why the stick is not found (the CIC's USB is not up yet, or which other
+  devices are there), which part of the stick did not open, when it is ready for a phone, and when a phone is on the Wi-Fi
+  but does not open Android Auto. Idea: [Emilian Covrig](https://github.com/VelvetyWhite/bmw-cic-androidauto).
+
 ## 1.1.4-rc8-wifi9 (combined build)
 
 - New in Settings: **Calls: stay in AA** (off by default). When a call makes the CIC open its telephone page, Android Auto

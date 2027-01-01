@@ -47,7 +47,7 @@ With Momentics 6.3.x but without TI's DSP tools, reuse the video decoder of a re
 ```bat
 set QNX_HOST=C:/QNX630/host/win32/x86
 set QNX_TARGET=C:/QNX630/target/qnx6
-set PREBUILT_DSP_ZIP=C:/path/AAPlugin-1.1.4-rc8-wifi9.zip
+set PREBUILT_DSP_ZIP=C:/path/AAPlugin-1.1.4-rc8-wifi10.zip
 python tools/build/build.py
 python tools/build/build_uninstaller.py
 python tools/build/build_uninstaller.py --full

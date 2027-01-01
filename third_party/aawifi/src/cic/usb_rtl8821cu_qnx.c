@@ -96,6 +96,12 @@ static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 static usbd_device_instance_t g_inst[MAX_INST];
 static int g_ninst;
 
+/* The other devices io-usb reported, for the log line "waiting for the dongle" (under g_mx) */
+#define MAX_OTHER 6
+static uint16_t g_other[MAX_OTHER][2];
+static int g_nother;
+static char g_seen[128] = "";
+
 static pthread_mutex_t g_cb_lock = PTHREAD_MUTEX_INITIALIZER;
 static void (*g_arrived)(void *user);
 static void *g_arrived_user;
@@ -118,8 +124,19 @@ static void on_insert(struct usbd_connection *c, usbd_device_instance_t *in)
     int i, fresh = 1;
     (void)c;
     if (!is_rtl8821cu(in->ident.vendor, in->ident.device) &&
-        !is_rtl_cdrom(in->ident.vendor, in->ident.device))
+        !is_rtl_cdrom(in->ident.vendor, in->ident.device)) {
+        uint16_t vid = (uint16_t)in->ident.vendor, pid = (uint16_t)in->ident.device;
+        pthread_mutex_lock(&g_mx);
+        for (i = 0; i < g_nother && (g_other[i][0] != vid || g_other[i][1] != pid); i++) /* one per interface comes */
+            ;
+        if (i == g_nother && i < MAX_OTHER) {
+            g_other[i][0] = vid;
+            g_other[i][1] = pid;
+            g_nother++;
+        }
+        pthread_mutex_unlock(&g_mx);
         return;
+    }
     pthread_mutex_lock(&g_mx);
     for (i = 0; i < g_ninst; i++)
         if (same_dev(&g_inst[i], in))
@@ -173,6 +190,9 @@ static int conn_get(void)
         cp.ident = &wild;
         cp.funcs = &funcs;
         cp.connect_wait = 5;
+        pthread_mutex_lock(&g_mx);
+        g_nother = 0;
+        pthread_mutex_unlock(&g_mx);
         rc = cp_usbdi_connect(&cp, &g_conn);
         if (rc != EOK) {
             LOGW(TAG, "usbd_connect: %s (%d)", strerror(rc), rc);
@@ -1192,12 +1212,19 @@ int cp_rtl_qnx_gone(void)
     return g_open_gone;
 }
 
+const char *cp_rtl_qnx_seen(void)
+{
+    return g_seen;
+}
+
 int cp_rtl_qnx_probe(int wait_ms)
 {
     if (cp_rtl_qnx_present())
         return 1;
-    if (conn_get() != 0)
+    if (conn_get() != 0) {
+        snprintf(g_seen, sizeof(g_seen), "the CIC's USB does not answer yet");
         return 0;
+    }
     int64_t end = now_ms() + (wait_ms > 0 ? wait_ms : 200);
     while (now_ms() < end) {
         if (cp_rtl_qnx_present())
@@ -1205,6 +1232,13 @@ int cp_rtl_qnx_probe(int wait_ms)
         sleep_ms(50);
     }
     int found = cp_rtl_qnx_present();
+    if (!found) {
+        pthread_mutex_lock(&g_mx);
+        size_t n = (size_t)snprintf(g_seen, sizeof(g_seen), g_nother ? "USB works, other devices:" : "USB works, no device on it");
+        for (int i = 0; i < g_nother && n < sizeof(g_seen); i++)
+            n += (size_t)snprintf(g_seen + n, sizeof(g_seen) - n, " %04x:%04x", (unsigned)g_other[i][0], (unsigned)g_other[i][1]);
+        pthread_mutex_unlock(&g_mx);
+    }
     conn_put();
     return found;
 }
@@ -1475,6 +1509,7 @@ void cp_rtl_qnx_watch_stop(void) {}
 int cp_rtl_qnx_present(void) { return 0; }
 int cp_rtl_qnx_ready(void) { return 0; }
 int cp_rtl_qnx_gone(void) { return 0; }
+const char *cp_rtl_qnx_seen(void) { return ""; }
 int cp_rtl_qnx_probe(int wait_ms)
 {
     (void)wait_ms;

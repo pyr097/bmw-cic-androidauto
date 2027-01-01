@@ -32,6 +32,8 @@ int cp_rtl_qnx_ready(void);
 int cp_rtl_qnx_gone(void);
 /* Probes io-usb for up to wait_ms (useful when Auto-open watch is not active). */
 int cp_rtl_qnx_probe(int wait_ms);
+/* For the log: what the last probe that found no dongle saw instead. One thread calls both. */
+const char *cp_rtl_qnx_seen(void);
 
 /* Opens the composite RTL8821CU device (waiting, until deadline_ms, for a
  * 0bda:1a2b CD-ROM's eject and re-enumeration; while the CIC's own driver

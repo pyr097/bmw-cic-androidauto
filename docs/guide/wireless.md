@@ -68,11 +68,16 @@ Look for the last of these lines in `aawifi.log`:
 | Line | Meaning |
 |---|---|
 | no file | The Wi-Fi program did not run: is **Wireless** on? See `aawifi` in `plugin.log` and in `AASETTINGS.TXT` |
-| `waiting for the TP-Link dongle` | Stick not found: other model, or the port has no power |
+| `waiting for the TP-Link dongle (the CIC's USB ...` | Normal for about the first minute after a start |
+| `waiting for the TP-Link dongle (USB works, no device on it)` | The port has no power, or the CIC lost the stick: plug it in again |
+| `waiting for the TP-Link dongle (USB works, other devices: ...)` | The stick is another model, or the CIC lost it: plug it in again |
+| `dongle not opened (no Bluetooth ...` | The stick's Bluetooth was busy; it is tried again every 10 s |
 | `still in 0bda:1a2b CD-ROM mode` | The stick starts as a CD-ROM and is being switched over: wait up to 2 minutes. If it stays, plug it in again |
 | `Wi-Fi/Bluetooth start failed at` | Firmware or stick; it is tried again every 10 s |
+| `ready: Wi-Fi ok, Bluetooth ok` and nothing after | No phone came: check that it is paired with **BMW AA** |
 | `access point sent` and nothing after | The phone did not join the Wi-Fi (5 GHz, channel 36) |
 | `WPA2 M1 not answered` or `WPA2 M3 not answered` | The phone is slow to sign in to the Wi-Fi: it is asked again, four times in all |
 | `not answered -> deauthenticating` | The phone never answered and was sent away. Remove **BMW AA** from the phone's Bluetooth and pair again |
 | `STA sent Deauth` or `STA sent Disassoc` | The phone left the Wi-Fi by itself; the line says why |
+| `has not opened Android Auto` | The phone is on the Wi-Fi but Android Auto did not start on it: unlock it and press **Connect** |
 | `phone connected to Android Auto's port` | Wi-Fi is fine: the rest is in `cicaa.log`, lines with `WIFI` |

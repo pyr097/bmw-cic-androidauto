@@ -19,7 +19,7 @@ code = r"""
 #include <sys/time.h>
 /* ---- the dongle: opens after `open_ms`, unless the switch goes off ---- */
 static volatile int open_ms, opens, cancelled, plugged = 1, fail_open; static struct { int x; } dummy;
-int cp_rtl_qnx_probe(int ms) { (void)ms; return plugged; }
+int cp_rtl_qnx_probe(int ms) { (void)ms; return plugged; } const char *cp_rtl_qnx_seen(void) { return "USB works, no device on it"; }
 struct cp_rtl_qnx *cp_rtl_qnx_open(int64_t until, int (*stop)(void), struct rtl_usb **w, struct bt_hci_usb **b) {
     int i; assert(until > mono_ms() + 14000 && stop); ++opens;
     for (i = 0; i < open_ms / 10; ++i) { if (stop()) { ++cancelled; return 0; } sleep_ms(10); }
@@ -78,13 +78,20 @@ static void test_log(void) {
     for (i = 0; i < 5000; ++i) log_sink(l);
     assert(!fstat(g_log_fd, &st) && st.st_size > 0 && st.st_size == (off_t)(5000 - 4097) * 256);
     assert(pread(g_log_fd, first, 4, 0) == 4 && !memcmp(first, "xxxx", 4)); close(g_log_fd); g_log_fd = -1; unlink("log"); }
+static char lines[65536]; static pthread_mutex_t lm = PTHREAD_MUTEX_INITIALIZER;
+static int logged(const char *what) { int k = 0, f = open(AW_LOG, O_RDONLY); char *p; ssize_t n; assert(f >= 0); n = read(f, lines, sizeof lines - 1); close(f); lines[n > 0 ? n : 0] = 0;
+    for (p = lines; (p = strstr(p, what)); ++p) ++k; return k; }
 int main(void) {
-    test_pings(); test_log();
+    test_pings(); test_log(); fclose(fopen(AW_LOGS_ON, "w"));
     pthread_t t; struct sockaddr_in a = {.sin_family = AF_INET}; int c; unsigned gen; char b[8]; int64_t t0;
     on(0); assert(aawifi_main(0, 0) == 0 && !opens);
     on(1); open_ms = 600; pthread_create(&t, 0, prog, 0);
     until(AW_ST_STARTING); assert(opens == 1 && ask(AW_STATUS, 0, 0, 0, 0) == AW_ST_NONE);
     until(AW_ST_NONE);                                                      /* ready: waits for a phone */
+    sleep_ms(50); assert(logged("ready: Wi-Fi ok, Bluetooth ok, network 'BMW AA' on channel 36") == 1);
+    on_sta_authorized(0, 0); sleep_ms(2500); assert(logged("has not opened Android Auto") == 1);      /* (after 1 s here) once */
+    on_sta_authorized(0, 0); on_sta_disconnected(0, 0, 3); sleep_ms(2200); assert(logged("has not opened Android Auto") == 1);
+    on_sta_authorized(0, 0);                                                /* this one does open it */
     a.sin_port = tcp_port; a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); c = socket(AF_INET, SOCK_STREAM, 0); assert(!connect(c, (void *)&a, sizeof a));
     until(AW_ST_READY); published(&gen); assert(gen == 1);
     assert(ask(AW_RECV, 8, 0, 1, 0) == -1 && ask(AW_CLAIM, 0, 0, 9, 0) == -1 && ask(AW_CLAIM, 0, 0, 1, 0) == 0); until(AW_ST_CLAIMED);
@@ -94,7 +101,7 @@ int main(void) {
     close(c); assert(ask(AW_RECV, 8, 500, 1, 0) == -1); until(AW_ST_NONE);    /* the phone left */
     c = socket(AF_INET, SOCK_STREAM, 0); assert(!connect(c, (void *)&a, sizeof a)); until(AW_ST_READY);
     assert(ask(AW_CLAIM, 0, 0, 2, 0) == 0 && ask(AW_CLOSE, 0, 0, 2, 0) == 0 && recv(c, b, 8, 0) == 0); until(AW_ST_NONE); close(c);
-    open_ms = 60000; plugged = 0; sleep_ms(1200); plugged = 1; until(AW_ST_STARTING);   /* plugged in again, slow this time */
+    open_ms = 60000; plugged = 0; sleep_ms(6500); plugged = 1; assert(logged("has not opened Android Auto") == 1 && logged("waiting for the TP-Link dongle (USB works, no device on it)") == 1); until(AW_ST_STARTING);   /* plugged in again, slow this time */
     t0 = mono_ms(); on(0); pthread_join(t, 0); assert(cancelled == 1 && mono_ms() - t0 < 1500 && access(AW_IPC_FILE, F_OK) != 0);   /* switched off meanwhile */
     on(1); open_ms = 100; fail_open = 1; g_pubfd = -1; pthread_create(&t, 0, prog, 0); until(AW_ST_STARTING); until(AW_ST_NONE);    /* no luck: not "starting" while it pauses */
     t0 = mono_ms(); on(0); pthread_join(t, 0); assert(mono_ms() - t0 < 1500);
@@ -107,7 +114,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (d / "sys/neutrino.h").write_text(neutrino)
     fix = lambda s: s.replace("/dev/shmem/", tmp + "/").replace("/mnt/hbdebug/aap", tmp).replace('"/dev/io-usb/io-usb"', '"/dev/null"')
     (d / "aw_ipc.h").write_text(fix((src / "aw_ipc.h").read_text()))
-    (d / "aw_main.c").write_text(fix((src / "aw_main.c").read_text()))
+    (d / "aw_main.c").write_text(fix((src / "aw_main.c").read_text()).replace("#define AW_JOINED_MS 10000", "#define AW_JOINED_MS 1000"))
     (d / "main.c").write_text(code)
     subprocess.run(["gcc", "-std=gnu99", "-g", "-pthread", "-D_GNU_SOURCE", "-I", str(d), "-I", str(src), "-I", str(src / "common"),
                     str(d / "main.c"), str(src / "common/cp_log.c"), "-o", str(d / "t")], check=True)

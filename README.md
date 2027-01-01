@@ -7,7 +7,7 @@ Android Auto, **by cable or Wi-Fi**, on the factory screen of a BMW with a **CIC
 extra box: it is a plugin that runs on the CIC itself and works with the iDrive controller, the steering-wheel buttons,
 the speakers and the car's microphone.
 
-Current version: `1.1.4-rc8-wifi9`. This is a community fork, not an official release.
+Current version: `1.1.4-rc8-wifi10`. This is a community fork, not an official release.
 
 > [!WARNING]
 > **Use at your own risk.** Keep an uninstaller stick at hand.
