@@ -13,30 +13,33 @@
       <combinedAction id="197" sync="TRUE">
         <actions>
           <raAction id="192" />
-          <hmiAction id="205" target="30" />
+          <hmiAction id="205" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="198" sync="TRUE">
         <actions>
           <raAction id="193" />
-          <hmiAction id="207" target="30" />
+          <hmiAction id="207" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="199" sync="TRUE">
         <actions>
           <raAction id="194" />
-          <hmiAction id="208" target="30" />
+          <hmiAction id="208" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="200" sync="TRUE">
         <actions>
           <raAction id="195" />
-          <hmiAction id="209" target="30" />
+          <hmiAction id="209" target="33" />
         </actions>
       </combinedAction>
       <hmiAction id="196" target="20" />
       <hmiAction id="100" target="30" />
       <hmiAction id="108" target="31" />
+      <hmiAction id="142" target="32" />
+      <hmiAction id="143" target="33" />
+      <hmiAction id="144" target="34" />
       <raAction id="102" />
       <raAction id="103" />
       <raAction id="104" />
@@ -47,61 +50,61 @@
       <combinedAction id="122" sync="TRUE">
         <actions>
           <raAction id="110" />
-          <hmiAction id="132" target="30" />
+          <hmiAction id="132" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="123" sync="TRUE">
         <actions>
           <raAction id="111" />
-          <hmiAction id="133" target="30" />
+          <hmiAction id="133" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="124" sync="TRUE">
         <actions>
           <raAction id="112" />
-          <hmiAction id="134" target="30" />
+          <hmiAction id="134" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="125" sync="TRUE">
         <actions>
           <raAction id="113" />
-          <hmiAction id="135" target="30" />
+          <hmiAction id="135" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="126" sync="TRUE">
         <actions>
           <raAction id="114" />
-          <hmiAction id="136" target="30" />
+          <hmiAction id="136" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="127" sync="TRUE">
         <actions>
           <raAction id="115" />
-          <hmiAction id="137" target="30" />
+          <hmiAction id="137" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="128" sync="TRUE">
         <actions>
           <raAction id="116" />
-          <hmiAction id="138" target="30" />
+          <hmiAction id="138" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="129" sync="TRUE">
         <actions>
           <raAction id="117" />
-          <hmiAction id="139" target="30" />
+          <hmiAction id="139" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="130" sync="TRUE">
         <actions>
           <raAction id="118" />
-          <hmiAction id="140" target="30" />
+          <hmiAction id="140" target="33" />
         </actions>
       </combinedAction>
       <combinedAction id="131" sync="TRUE">
         <actions>
           <raAction id="119" />
-          <hmiAction id="141" target="30" />
+          <hmiAction id="141" target="33" />
         </actions>
       </combinedAction>
     </actions>
@@ -134,6 +137,9 @@
       <raDataModel id="157" />
       <raDataModel id="158" />
       <raDataModel id="159" />
+      <raDataModel id="160" />
+      <raDataModel id="161" />
+      <raDataModel id="162" />
       <raBoolModel id="165" value="FALSE" />
       <raBoolModel id="166" value="FALSE" />
       <raBoolModel id="167" value="FALSE" />
@@ -168,9 +174,6 @@
         <components>
           <button id="11" action="181" text="Connect" model="240" />
           <button id="15" action="187" text="Disconnect" model="241" />
-          <radiobutton id="16" action="189" text="AA Audio" model="246" textModel="243" />
-          <radiobutton id="14" action="204" text="Logging" model="247" textModel="244" />
-          <radiobutton id="17" action="191" text="Autoconnect" model="248" textModel="245" />
           <button id="18" action="100" text="Settings" model="150" />
           <label id="13" text="" model="186" />
         </components>
@@ -185,16 +188,36 @@
       </hmiState>
       <hmiState id="30" text="Android Auto">
         <components>
+          <radiobutton id="17" action="191" text="Autoconnect" model="248" textModel="245" />
+          <radiobutton id="45" action="104" text="Wireless" model="166" textModel="154" />
+          <button id="61" action="142" text="Sound" model="160" />
+          <button id="62" action="143" text="Display" model="161" />
+          <button id="63" action="144" text="Buttons and calls" model="162" />
+          <radiobutton id="14" action="204" text="Logging" model="247" textModel="244" />
+          <label id="49" text="" model="158" />
+        </components>
+      </hmiState>
+      <hmiState id="32" text="Android Auto">
+        <components>
+          <radiobutton id="16" action="189" text="AA Audio" model="246" textModel="243" />
+          <button id="43" action="102" text="Volume boost" model="152" />
+          <label id="64" text="" model="158" />
+        </components>
+      </hmiState>
+      <hmiState id="33" text="Android Auto">
+        <components>
           <button id="41" action="108" text="Language" model="151" />
           <button id="42" action="196" text="Day/Night" model="249" />
-          <button id="43" action="102" text="Volume boost" model="152" />
           <radiobutton id="44" action="103" text="30 fps" model="165" textModel="153" />
-          <radiobutton id="45" action="104" text="Wireless" model="166" textModel="154" />
           <radiobutton id="46" action="105" text="Now Playing" model="167" textModel="155" />
+          <label id="65" text="" model="158" />
+        </components>
+      </hmiState>
+      <hmiState id="34" text="Android Auto">
+        <components>
           <radiobutton id="47" action="106" text="Hold voice: back to AA" model="168" textModel="156" />
           <radiobutton id="48" action="107" text="Hold MENU: BMW menu" model="169" textModel="157" />
           <radiobutton id="50" action="109" text="Calls: stay in AA" model="170" textModel="159" />
-          <label id="49" text="" model="158" />
         </components>
       </hmiState>
       <hmiState id="31" text="Android Auto">

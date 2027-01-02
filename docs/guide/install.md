@@ -81,7 +81,7 @@ A few extra `.txt` and `.md` files (licenses) in the root are normal. Keep the f
 2. On the CIC open **Multimedia → Android Auto**.
 3. Select **Connect**.
 
-   ![Android Auto page: Connect, AA Audio, Logging, Autoconnect, Settings and the status line](../images/install/plugin-page.svg)
+   ![Android Auto page: Connect, Disconnect, Settings and the current track](../images/pages/main.png)
 
 4. The first time, look at the **phone** and accept what Android Auto asks.
 5. The status line goes up to `AA connected 100%` and Android Auto appears.

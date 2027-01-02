@@ -8,6 +8,9 @@
   recognised too. With it on, the phone also tells the plugin about calls, so Android Auto comes back after a refused or
   missed call, and a telephone page that you open yourself stays. Message format from
   [open-android-auto](https://github.com/mrmees/open-android-auto).
+- New layout: the plugin page has only Connect, Disconnect, Settings and the current track. AA Audio, Autoconnect and
+  Logging moved to Settings, which now fits without scrolling, with the pages Sound, Display, and Buttons and calls. Your
+  choices are kept.
 - The last line of the plugin page is never empty: **Now Playing: Nothing** when no song plays. On the Settings page it
   shows the version.
 - USB: when the CIC's USB program hangs and cannot be ended, USB stays off and the page says "USB off: restart the CIC". A

@@ -6,35 +6,35 @@ Not installed yet? Start with the [installation guide](install.md).
 
 **Multimedia → Android Auto** opens it:
 
-![Android Auto page: Connect, AA Audio, Logging, Autoconnect, Settings and the status line](../images/install/plugin-page.svg)
+![Android Auto page: Connect, Disconnect, Settings and the current track](../images/pages/main.png)
 
 | Entry | What it does |
 |---|---|
 | **Connect** | Starts Android Auto, or shows it again if it is running |
 | **Disconnect** | Ends the session (shown only while one is running) |
-| **AA Audio** | Where the music comes from (off by default), see below |
-| **Logging** | Off by default. Only needed to [report a problem](troubleshooting.md#reporting-a-problem) |
-| **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in or on the Wi-Fi. Off by default; your choice is saved |
 | **Settings** | See below |
 
 The last line shows the state of the connection, or the track that is playing (**Now Playing: Nothing** when there is none).
 
 ## The Settings page
 
-| Setting | What it does | Default |
+| Entry | What it does | Default |
 |---|---|---|
-| **Language** | **Auto** (the CIC's, else English), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian | Auto |
-| **Day/Night** | Android Auto's theme: **Auto (car)** follows the sun at the car's position and uses the car's clock, **Auto (phone)**, **Day** or **Night** | Auto (car) |
-| **Volume boost** | Off, +4.5 dB or +9 dB. AA Audio only; +9 dB can distort | Off |
-| **30 fps** | 30 pictures a second instead of 25 | Off |
+| **Autoconnect** | Android Auto starts by itself when the CIC has finished loading, the ignition is on and the phone is plugged in or on the Wi-Fi. Your choice is saved | Off |
 | **Wireless** | The TP-Link stick on or off | On |
-| **Now Playing** | Track title on the plugin page | On |
-| **Hold voice: back to AA** | Hold the voice button for a second on a BMW screen to return. A short press still starts BMW voice control, when you let go | On |
-| **Hold MENU: BMW menu** | Tap: AA home. Hold: BMW main menu | On |
-| **Calls: stay in AA** | Android Auto stays on screen when a call opens the CIC's telephone page. | Off |
+| **Sound** | **AA Audio**: where the music comes from, see below | Off |
+| | **Volume boost**: off, +4.5 dB or +9 dB. AA Audio only; +9 dB can distort | Off |
+| **Display** | **Language**: **Auto** (the CIC's, else English), English, Spanish, Italian, German, French, Dutch, Portuguese, Polish, Russian | Auto |
+| | **Day/Night**: Android Auto's theme. **Auto (car)** follows the sun at the car's position and uses the car's clock, **Auto (phone)**, **Day** or **Night** | Auto (car) |
+| | **30 fps**: 30 pictures a second instead of 25 | Off |
+| | **Now Playing**: track title on the plugin page | On |
+| **Buttons and calls** | **Hold voice: back to AA**: hold the voice button for a second on a BMW screen to return. A short press still starts BMW voice control, when you let go | On |
+| | **Hold MENU: BMW menu**: tap for AA home, hold for the BMW main menu | On |
+| | **Calls: stay in AA**: Android Auto stays on screen when a call opens the CIC's telephone page | Off |
+| **Logging** | Only needed to [report a problem](troubleshooting.md#reporting-a-problem) | Off |
 
-Some choices apply at the next **Connect**; the page then says so. AA Audio always uses the
-better resampler, which has no switch.
+The last line is the plugin's version. Some choices apply at the next **Connect**; the page then says so. AA Audio always
+uses the better resampler, which has no switch.
 
 ## Music: AA Audio or BT Audio
 

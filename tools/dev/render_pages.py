@@ -101,10 +101,13 @@ def page(name, state, parent, parent_title, parent_on, on=(), select=0, first=0,
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-MAIN_ON, SET_ON = ("AA Audio", "Autoconnect"), ("Wireless", "Now Playing", "Hold voice: back to AA", "Hold MENU: BMW menu")
+SET_ON, KEYS_ON = ("Autoconnect", "Wireless"), ("Hold voice: back to AA", "Hold MENU: BMW menu", "Calls: stay in AA")
 menu("menu", 3)
-main, settings = entries("10"), entries("30")
-page("main", "10", MEDIA, "CD/Multimedia", ("Android Auto",), MAIN_ON, status="Now Playing: Artist - Song title")
-page("settings", "30", main, "Android Auto", MAIN_ON, SET_ON)
-page("settings-more", "30", main, "Android Auto", MAIN_ON, SET_ON, select=8, first=3, status="Reconnect to apply")
-page("language", "31", settings, "Android Auto", SET_ON, ("Auto",))
+SONG = "Now Playing: Artist - Song title"
+main, settings, display = entries("10", SONG), entries("30", "AAPlugin 1.1.4"), entries("33")
+page("main", "10", MEDIA, "CD/Multimedia", ("Android Auto",), status=SONG)
+page("settings", "30", main, "Android Auto", (), SET_ON, status="AAPlugin 1.1.4")
+page("sound", "32", settings, "Android Auto", SET_ON, ("AA Audio",))
+page("display", "33", settings, "Android Auto", SET_ON, ("Now Playing",))
+page("buttons", "34", settings, "Android Auto", SET_ON, KEYS_ON, select=2)
+page("language", "31", display, "Android Auto", ("Now Playing",), ("Auto",))

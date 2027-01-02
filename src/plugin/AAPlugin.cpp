@@ -2483,7 +2483,8 @@ static int night_mode() {
     if (f >= 0) { if (read(f, &c, 1) != 1) c = 0; close(f); }
     return AAP_NIGHT_MODE(c);
 }
-/* ---- Settings page (hmiState 30) and Language page (31). Choices are files the installer keeps. ---- */
+/* ---- Settings page (hmiState 30), its pages Sound (32), Display (33), Buttons and calls (34), and Language (31) and
+ * Day/Night (20) under Display. Choices are files the installer keeps. ---- */
 enum { LANG_CHOICES = 10 };                   /* Auto + every column of aap_i18n.h */
 static const int kLangs[LANG_CHOICES] = {-1, AAP_EN, AAP_ES, AAP_IT, AAP_DE, AAP_FR, AAP_NL, AAP_PT, AAP_PL, AAP_RU};
 static const char* const kLangCode[LANG_CHOICES] = {0, "en", "es", "it", "de", "fr", "nl", "pt", "pl", "ru"};
@@ -2528,6 +2529,8 @@ static void settings_page(bmw::PluginApp* app) {
     label[n] = 0; ui(app, MODEL_BTN_BOOST, label);
     for (int i = 0; i < 5; ++i) ui(app, MODEL_TEXT_FPS + i, kToggle[i]);
     ui(app, MODEL_TEXT_CALLVIEW, "Calls: stay in AA");
+    static const char* const kPages[3] = {"Sound", "Display", "Buttons and calls"};
+    for (int i = 0; i < 3; ++i) ui(app, MODEL_TEXT_PAGES + i, kPages[i]);
     for (int i = 0; i < LANG_CHOICES; ++i) ui(app, MODEL_LANG_TEXT + i, kLangName[i]);
     if (!g_aa_polling) g_reconnect_hint = 0;
     ui(app, MODEL_HINT, g_reconnect_hint ? "Reconnect to apply" : "AAPlugin " AAP_VERSION);
@@ -2600,6 +2603,9 @@ static void status_line(bmw::PluginApp* app) {
         for (int i = 0; i < 4; ++i) app->updateModel(MODEL_NIGHT_ON + i, i == night);
         bmw::Parcel visible(g_aa_polling != 0);
         app->setProperty(BTN_DISCONNECT, 3, visible);
+        bmw::Parcel hint(g_reconnect_hint != 0);       /* there only "Reconnect to apply"; the version is on Settings */
+        app->setProperty(LABEL_HINT_SOUND, 3, hint);
+        app->setProperty(LABEL_HINT_DISPLAY, 3, hint);
     }
     status_again(app);
 }

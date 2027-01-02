@@ -27,7 +27,7 @@ If the page shows `Starting Wi-Fi stick`, give it up to 2½ minutes. Some sticks
 first. This time does not count against Connect.
 
 Music: with **AA Audio** off (default) it needs the phone's Bluetooth connection to the car as well. If there is no
-music, turn **AA Audio** on.
+music, turn on **Settings → Sound → AA Audio**.
 
 ## Phone calls
 
@@ -61,7 +61,7 @@ While it is on, some things only pause it. The switch itself stays on:
 
 ## It does not connect
 
-Turn on **Logging** and restart the CIC. Try again, then plug in the install stick: `AALOGS/` gets `aawifi.log`,
+Turn on **Logging** (in **Settings**) and restart the CIC. Try again, then plug in the install stick: `AALOGS/` gets `aawifi.log`,
 `cicaa.log` and `plugin.log`.
 
 Look for the last of these lines in `aawifi.log`:

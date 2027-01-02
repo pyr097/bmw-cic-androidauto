@@ -25,9 +25,11 @@ The plugin adds its pages to the CIC's own menu. Open **CD/Multimedia → Androi
 
 | Android Auto | Settings |
 |---|---|
-| ![Android Auto page: Connect, Disconnect, AA Audio, Logging, Autoconnect, Settings and the current track](docs/images/pages/main.png) | ![Settings page: Language, Day/Night, Volume boost, 30 fps, Wireless, Now Playing, Hold voice](docs/images/pages/settings.png) |
-| **Settings, scrolled down** | **Language** |
-| ![The rest of the Settings page: Hold MENU, Calls and the hint to reconnect](docs/images/pages/settings-more.png) | ![Language page: Auto, English, Español, Italiano, Deutsch, Français, Nederlands and more](docs/images/pages/language.png) |
+| ![Android Auto page: Connect, Disconnect, Settings and the current track](docs/images/pages/main.png) | ![Settings page: Autoconnect, Wireless, Sound, Display, Buttons and calls, Logging and the version](docs/images/pages/settings.png) |
+| **Sound** | **Display** |
+| ![Sound page: AA Audio and Volume boost](docs/images/pages/sound.png) | ![Display page: Language, Day/Night, 30 fps and Now Playing](docs/images/pages/display.png) |
+| **Buttons and calls** | **Language** |
+| ![Buttons and calls page: Hold voice, Hold MENU and Calls: stay in AA](docs/images/pages/buttons.png) | ![Language page: Auto, English, Español, Italiano, Deutsch, Français, Nederlands and more](docs/images/pages/language.png) |
 
 Drawings, not photos. The look differs a little between CIC versions.
 

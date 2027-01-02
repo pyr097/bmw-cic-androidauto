@@ -39,17 +39,14 @@ flash.
 
 ## The plugin pages
 
-`AAPlugin.xml` defines four pages: the plugin page (state 10), Day/Night (20), Settings (30) and Language (31). The
-plugin page has:
+`AAPlugin.xml` defines these pages (`hmiState`): the plugin page (10), Settings (30), its pages Sound (32), Display (33)
+and Buttons and calls (34), and Language (31) and Day/Night (20) under Display. The plugin page has:
 
-| Control | Action |
+| Control | Function |
 |---|---|
 | **Connect** | Start the AA session (or bring it back if it runs in the background) |
 | **Disconnect** | End the session on the phone too (`SHUTDOWN_REQUEST`) |
-| **AA Audio** | Radio button: BT Audio (default) or AA Audio (`aaaudio.on`) |
-| **Logging** | Creates/removes `logs.on`; everything is silent while it is off |
-| **Autoconnect** | Creates/removes `autoconnect.on`; off by default |
-| **Settings** | Opens the Settings page: language, Day/Night, volume boost, 30 fps, wireless, now playing, held buttons. Each choice is a small file, see `src/common/aap_paths.h` |
+| **Settings** | Opens the Settings page. Each choice is a small file, see `src/common/aap_paths.h` |
 | Status line | Connection progress, current track and errors |
 
 The page is also reachable with **OPTION** while AA is on screen; AA keeps running in the

@@ -7,25 +7,35 @@ import xml.etree.ElementTree as ET
 plugin = Path(__file__).resolve().parents[2] / "src/plugin"
 xml = ET.parse(plugin / "AAPlugin.xml")
 controls = xml.findall(".//radiobutton")
-assert [(c.get("action"), c.get("model"), c.get("textModel")) for c in controls] == [
+assert sorted((c.get("action"), c.get("model"), c.get("textModel")) for c in controls) == sorted([
     ("189", "246", "243"), ("204", "247", "244"), ("191", "248", "245"),
     ("197", "232", "250"), ("198", "233", "251"), ("199", "234", "252"), ("200", "235", "253"),
     ("103", "165", "153"), ("104", "166", "154"), ("105", "167", "155"), ("106", "168", "156"), ("107", "169", "157"), ("109", "170", "159")] + [
-    (str(122 + k), str(270 + k), str(260 + k)) for k in range(10)]
-for i in range(4):     # the choice first, then back to the Settings page
+    (str(122 + k), str(270 + k), str(260 + k)) for k in range(10)])
+# which entry is on which page, and every page can be reached from the main one
+pages = {s.get("id"): [c.get("text") for c in s.find("components")] for s in xml.iter("hmiState")}
+assert pages["10"] == ["Connect", "Disconnect", "Settings", ""]
+assert pages["30"] == ["Autoconnect", "Wireless", "Sound", "Display", "Buttons and calls", "Logging", ""]
+assert pages["32"] == ["AA Audio", "Volume boost", ""]
+assert pages["33"] == ["Language", "Day/Night", "30 fps", "Now Playing", ""]
+assert pages["34"] == ["Hold voice: back to AA", "Hold MENU: BMW menu", "Calls: stay in AA"]
+target = {a.get("id"): a.get("target") for a in xml.iter("hmiAction")}
+opens = {s.get("id"): {target[b.get("action")] for b in s.iter("button") if b.get("action") in target} for s in xml.iter("hmiState")}
+assert opens["10"] == {"30"} and opens["30"] == {"32", "33", "34"} and opens["33"] == {"31", "20"} and set(pages) == {"10", "20", "30", "31", "32", "33", "34"}
+for i in range(4):     # the choice first, then back to Display
     steps = list(xml.find(f".//combinedAction[@id='{197 + i}']/actions"))
-    assert [(s.tag, s.get("target")) for s in steps] == [("raAction", None), ("hmiAction", "30")]
+    assert [(s.tag, s.get("target")) for s in steps] == [("raAction", None), ("hmiAction", "33")]
     assert steps[0].get("id") == str(192 + i)
 page = xml.find(".//hmiState[@id='20']")
 assert [c.get("text") for c in page.iter("radiobutton")] == ["Auto (car)", "Auto (phone)", "Day", "Night"]
 assert xml.find(".//hmiAction[@id='196']").get("target") == "20"
-assert xml.find(".//hmiState[@id='30']//button[@action='196']").get("model") == "249"
+assert xml.find(".//hmiState[@id='33']//button[@action='196']").get("model") == "249"
 assert xml.find(".//hmiState[@id='10']//button[@action='100']").get("model") == "150"
 assert xml.find(".//hmiAction[@id='100']").get("target") == "30"
 assert xml.find(".//hmiAction[@id='108']").get("target") == "31"
-for k in range(10):    # language: the choice, then back to Settings
+for k in range(10):    # language: the choice, then back to Display
     steps = list(xml.find(f".//combinedAction[@id='{122 + k}']/actions"))
-    assert [(s.get("id"), s.get("target")) for s in steps] == [(str(110 + k), None), (str(132 + k), "30")]
+    assert [(s.get("id"), s.get("target")) for s in steps] == [(str(110 + k), None), (str(132 + k), "33")]
 ids = [e.get("id") for tag in ("actions", "models", "hmiStates", "events") for e in xml.find(f".//{tag}").iter()
        if e.get("id") and e.tag != "property"]
 assert len(ids) == len(set(ids))

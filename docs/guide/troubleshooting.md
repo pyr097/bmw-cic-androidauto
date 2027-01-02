@@ -52,7 +52,7 @@ and plug it in again: the installer first repairs the interrupted installation.
 
 Without logs a problem usually cannot be found, so please:
 
-1. Turn **Logging** on in the plugin page and repeat the problem.
+1. Turn **Logging** on in the plugin's **Settings** and repeat the problem.
 2. Plug in the install stick: the logs are moved to `AALOGS/1`, `AALOGS/2`, ...
 3. Open an issue with the template *Problem with Android Auto* and attach, in one zip,
    `AAINSTALL.TXT`, `AASETTINGS.TXT` and the newest `AALOGS/<n>` folder.
