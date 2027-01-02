@@ -125,7 +125,8 @@ working after AA.
 - With `callview.on` (**Calls: stay in AA**) a direct change from AA to the telephone page (application 3) is answered with
   `setActiveApp(6)`: `call_view_tick()`. Up to four requests per change (the CIC may be
   busy), at most four returns in 30 s, never against the camera / PDC view. The CIC only reports
-  the application, not a call.
+  the application; the phone reports the call (phone status service, channel 9, announced only with `callview.on`;
+  `cicaa_call()`). Until it has, the plugin goes by the times of the changes.
 - A focus loss followed by the camera view within 3 s counts as the camera's; AA comes back
   after it.
 

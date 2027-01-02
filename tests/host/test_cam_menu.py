@@ -41,6 +41,7 @@ static void ticks(int n){ while(n-->0) tick(); }
 static void focus_loss(){ g_live_user=0; g_focus_left=1; g_park_want=1; g_focus_left_ms=now_ms; }
 static void fresh(){ g_live_disp=g_live_user=g_l1_shown=g_aa_polling=projected=obeys=1; ask_rc=g_focus_left=g_park_want=g_parked=g_user_off=g_opt_page=g_main_pending=0;
     front=6; now_ms+=60000; ticks(3); asked=reclaims=the_app.opened=hides=0; }
+static int calls_now=-1; static int phone_call(){return calls_now;}
 static void calls(){
     switch_on=1;
     /* the CIC follows: the picture never goes, the page is opened again, once */
@@ -79,8 +80,25 @@ static void calls(){
     /* it rang for 12 s with Multimedia in front, then the telephone page; after more than a minute: opened by hand */
     fresh(); focus_loss(); ticks(125); assert(g_parked && !asked); front=3; ticks(3); assert(asked==1 && g_live_user && !g_parked);
     fresh(); focus_loss(); ticks(620); front=3; ticks(30); assert(!asked);
+    /* the phone reports its calls (cicaa_call): a telephone page without a call is the user's, one with it is not */
+    g_aa_call=phone_call;
+    fresh(); front=3; focus_loss(); ticks(2); assert(asked==1);                    /* not reported yet: as before */
+    calls_now=0; fresh(); front=3; focus_loss(); ticks(2); assert(asked==1);       /* "no call", but never one seen: not trusted */
+    fresh(); calls_now=2; ticks(2); front=3; focus_loss(); ticks(2); assert(asked==1 && g_live_user);
+    calls_now=0; fresh(); front=3; focus_loss(); ticks(60); assert(!asked && g_parked);
+    fresh(); front=3; focus_loss(); ticks(4); assert(!asked); calls_now=2; ticks(2); assert(asked==1 && g_live_user);   /* the page was quicker */
+    calls_now=0; fresh(); obeys=0; calls_now=2; front=3; focus_loss(); ticks(3); calls_now=0; ticks(60); assert(asked==1 && g_parked);   /* over meanwhile */
+    /* it rings under a CIC message, for two minutes; answered: the telephone page; refused or missed: AA by itself */
+    fresh(); calls_now=1; focus_loss(); ticks(1200); assert(g_parked && !asked); calls_now=2; ticks(3); front=3; ticks(3); assert(asked==1 && g_live_user && !g_parked);
+    calls_now=0; fresh(); focus_loss(); ticks(5); calls_now=1; ticks(100); assert(g_parked); calls_now=0; ticks(7); assert(g_parked); ticks(5); assert(g_live_user && !g_parked && g_live_disp && !asked);
+    fresh(); calls_now=1; focus_loss(); ticks(20); calls_now=2; ticks(25); assert(g_parked); ticks(10); assert(g_live_user && !g_parked && !asked);
+    /* AA was left long before it rang: it stays away */
+    calls_now=0; fresh(); focus_loss(); ticks(100); calls_now=1; ticks(50); calls_now=0; ticks(50); assert(g_parked && !g_live_user);
+    g_aa_call=0;
     /* switched off */
     fresh(); switch_on=0; front=3; focus_loss(); tick(); assert(!asked && g_parked);
+    /* also then AA comes back after a call that rang first */
+    fresh(); focus_loss(); ticks(125); front=3; ticks(200); assert(g_parked && !asked); front=6; ticks(6); assert(g_live_user && !g_parked);
 }
 int main(){
     /* plain reverse: AA comes back, also when the main menu is the application before and after */
@@ -119,7 +137,9 @@ int main(){
     /* MENU, another application in between, or the telephone long after AA was left: the user's */
     run(6,9000); lose(6); run(15,1000); run(6,5000); assert(!g_live_user);
     lose(6); run(3,3000); run(15,1000); run(6,5000); assert(!g_live_user);
-    lose(6); run(6,12000); run(3,3000); run(6,5000); assert(!g_live_user);
+    lose(6); run(6,62000); run(3,3000); run(6,5000); assert(!g_live_user);
+    g_call_resume_ms=0; lose(6); run(6,12000); run(3,3000); run(6,5000); assert(g_live_user);      /* it rang first (car log 2027-01-02) */
+    lose(15); run(15,12000); run(3,3000); run(6,5000); assert(!g_live_user);
     /* session gone during the call */
     lose(6); run(3,3000); g_aa_polling=0; run(6,1000); g_aa_polling=1; run(6,5000); assert(!g_live_user);
     /* reverse during the call */

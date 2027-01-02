@@ -847,12 +847,15 @@ static long g_cam_reopen_ms = 0;
 enum { CIC_APP_TELEPHONE = 3, CIC_APP_AFTER_CALL = 6 };
 static int g_call_took_aa = 0, g_call_back = 0;
 static long g_call_resume_ms = 0;
+#define CALL_RING_MS 60000UL
+static int g_call_prev = -1;                      /* the application before the last change (call_view_tick) */
 static void call_tick(int app, long now) {
     if (app < 0) return;
     if (!g_focus_left || g_live_user || !g_aa_polling) { g_call_took_aa = 0; g_call_back = 0; return; }
     if (app == CIC_APP_TELEPHONE) {
         g_call_back = 0;
-        if (!g_call_took_aa && (unsigned long)(now - g_focus_left_ms) < 10000UL &&
+        /* it may have rung first, with Multimedia still in front (see CALL_RING_MS) */
+        if (!g_call_took_aa && (unsigned long)(now - g_focus_left_ms) < (g_call_prev == CIC_APP_AFTER_CALL ? CALL_RING_MS : 10000UL) &&
             !(g_call_resume_ms && (unsigned long)(g_focus_left_ms - g_call_resume_ms) < 5000UL)) {
             g_call_took_aa = 1; alog("telephone in front: AA back after it");
         }
@@ -874,9 +877,11 @@ static void call_tick(int app, long now) {
  * up to CALL_ASKS times. AA's picture stays meanwhile, for CALL_KEEP_MS at most; then AA is hidden as always, and
  * call_tick() brings it back after the call.
  * While it rings AA may lose the focus to a CIC message with Multimedia still in front (same log: 12 s before the
- * telephone page). The telephone page that follows within CALL_RING_MS is the same call. */
+ * telephone page). The telephone page that follows within CALL_RING_MS is the same call.
+ * Better than these guesses is the phone itself: with this setting on it tells Android Auto's side about calls
+ * (cicaa_call). Once it has reported one, a telephone page without a call was opened by hand and stays, and AA also comes
+ * back when it only rang: refused, missed, or answered without the telephone page. */
 #define CALL_PAUSE_MS 30000UL
-#define CALL_RING_MS 60000UL
 #define CALL_KEEP_MS 2500UL
 #define CALL_RETURNS 4
 #define CALL_ASKS 4
@@ -885,6 +890,9 @@ static int g_call_phase = CALL_NONE, g_call_keep = 0;     /* keep: AA is not hid
 static int g_call_asks = 0, g_call_returns = 0;   /* asked for this change; returns since g_call_first_ms */
 static int g_call_app = -1, g_call_direct = 0;    /* last application; the telephone came directly after Multimedia */
 static long g_call_edge_ms = 0, g_call_asked_ms = 0, g_call_begin_ms = 0, g_call_first_ms = 0;
+static int (*g_aa_call)(void) = 0;
+static int g_call_known = 0;                      /* the phone reports calls */
+static int g_call_rang = 0; static long g_call_ring_ms = 0, g_call_quiet_ms = 0;
 static int app_front(int app);
 static void aa_page_open(bmw::PluginApp* app);
 static void call_audio_reclaim();
@@ -910,9 +918,13 @@ static void call_view_ask(long now) {
 static void call_view_tick(int app, long now) {
     /* from one request to the next: the last one comes when the CIC has long finished with its page */
     static const unsigned short wait_ms[CALL_ASKS] = {900, 1200, 4000, 1500};
-    const int before = g_call_app;
+    const int before = g_call_app, call = g_aa_call ? g_aa_call() : -1;
+    if (before != app) g_call_prev = before;
     g_call_app = app;
-    if (!call_view_session() || (app != CIC_APP_TELEPHONE && app != CIC_APP_AFTER_CALL)) { call_view_reset(); return; }
+    if (call > 0) g_call_known = 1;
+    if (call != 1) g_call_ring_ms = 0; else if (!g_call_ring_ms) g_call_ring_ms = now ? now : 1;
+    const bool known = g_call_known && call >= 0;
+    if (!call_view_session() || (app != CIC_APP_TELEPHONE && app != CIC_APP_AFTER_CALL)) { call_view_reset(); g_call_rang = 0; return; }
     if (app == CIC_APP_TELEPHONE && before != app) {                 /* the telephone page came to the front */
         if (g_call_returns && (unsigned long)(now - g_call_first_ms) >= CALL_PAUSE_MS) g_call_returns = 0;
         call_view_reset();
@@ -930,10 +942,27 @@ static void call_view_tick(int app, long now) {
             if (kept) { g_live_disp_ms = now; aa_page_open(g_app); call_audio_reclaim(); }
         }
         call_view_reset();
+        /* a CIC message over AA while it rang, and the telephone page did not come */
+        if (!call_view_left(now) || !file_exists(AAP_CALLVIEW_ON)) { g_call_rang = 0; return; }
+        if (call == 1) {
+            const long d = g_focus_left_ms - g_call_ring_ms;
+            if (d > -4000 && d < 4000 && !g_call_rang) { g_call_rang = 1; alog("call: it rings, the CIC shows it"); }
+            g_call_quiet_ms = 0;
+        } else if (g_call_rang) {
+            if (!g_call_quiet_ms) g_call_quiet_ms = now ? now : 1;
+            /* answered: the telephone page may still come */
+            if ((unsigned long)(now - g_call_quiet_ms) >= (call > 0 ? 3000UL : 800UL)) {
+                g_call_rang = 0; alog("call: no telephone page, AA shown again");
+                g_call_took_aa = g_call_back = 0;
+                g_focus_left = 0; g_live_user = 1; g_park_want = 0;
+            }
+        }
         return;
     }
+    g_call_rang = 0;
     if (!call_view_left(now)) { g_call_phase = CALL_NONE; g_call_keep = 0; }
     if (g_call_phase == CALL_ASKED) {
+        if (known && !call) { call_view_reset(); alog("call: over"); return; }     /* the CIC leaves the page by itself */
         if ((unsigned long)(now - g_call_asked_ms) < wait_ms[g_call_asks - 1]) return;
         if (g_call_asks < CALL_ASKS) { call_view_ask(now); return; }
         call_view_reset(); alog("call: the CIC keeps its telephone page");
@@ -942,7 +971,7 @@ static void call_view_tick(int app, long now) {
     if (!g_call_direct || !call_view_left(now)) return;
     /* the focus loss and the change of the application come in either order */
     if ((unsigned long)(now - g_call_edge_ms) > 1500UL) { g_call_direct = 0; return; }
-    if ((unsigned long)(now - g_focus_left_ms) > CALL_RING_MS) return;
+    if (known ? !call : (unsigned long)(now - g_focus_left_ms) > CALL_RING_MS) return;
     call_view_ask(now);
 }
 /* park_tick: AA is not hidden while the CIC is about to follow */
@@ -2434,6 +2463,7 @@ static bool connect_aa(bmw::PluginApp* app, int automatic) {
         if (g_aa_mic_conn) g_aa_mic_conn(0);
         g_aa_lost = (fn_int)dlsym(h, "cicaa_lost");
         g_aa_media = (fn_media)dlsym(h, "cicaa_media");                  /* optional: Now Playing */
+        g_aa_call = (fn_int)dlsym(h, "cicaa_call");                      /* optional: the phone's calls */
         if (!(g_aa_start && g_aa_busy && g_aa_status && g_aa_result)) { g_aa_start = 0; show_step(app, "Unable to start AA"); return true; }
     }
     if (g_logs) mkdir(AAP_LOGDIR, 0755);

@@ -129,7 +129,9 @@ print("PASS MENU tap / hold and the Settings page")
 
 # Now Playing: the protobuf walk of libcicaa on good and broken messages
 core = (plugin.parent / "libcicaa/aa_core.c").read_text(encoding="utf-8")
-block = core[core.index("static pthread_mutex_t g_media_mu"):core.index("static void pb_s32(")]
+audio = (plugin.parent / "libcicaa/aa_audio.h").read_text(encoding="utf-8")
+block = audio[audio.index("static int audio_var("):audio.index("}", audio.index("o+=(size_t)x;")) + 1] + "\n    } return 0;\n}\n"
+block += core[core.index("static pthread_mutex_t g_media_mu"):core.index("static void pb_s32(")]
 code = r"""
 #include <assert.h>
 #include <pthread.h>
@@ -148,6 +150,12 @@ int main(void) {
     const unsigned char utf[] = {0x0a, 4, 'a', 0xc3, 0xa8, 'b'};
     media_metadata(utf, sizeof utf, song, 3, artist, sizeof artist); assert(!strcmp(song, "a"));
     media_line_set("", ""); assert(!cicaa_media(out, sizeof out));
+    /* calls: {state, duration, number}; signal strength; none, ringing, in a call, a second one that rings, over, broken */
+    const unsigned char none[] = {0x10, 3}, ring[] = {0x0a, 7, 0x08, 4, 0x10, 0, 0x1a, 1, '1', 0x10, 3}, call[] = {0x0a, 5, 0x08, 1, 0x10, 0x96, 1},
+        two[] = {0x0a, 4, 0x08, 4, 0x10, 0, 0x0a, 4, 0x08, 2, 0x10, 9}, over[] = {0x0a, 4, 0x08, 3, 0x10, 9}, cut[] = {0x0a, 90, 0x08, 4};
+    assert(cicaa_call() == -1 && !phone_calls(none, 0) && !phone_calls(none, sizeof none) && phone_calls(ring, sizeof ring) == 1);
+    assert(phone_calls(call, sizeof call) == 2 && phone_calls(two, sizeof two) == 2 && !phone_calls(over, sizeof over) && phone_calls(cut, sizeof cut) == -1);
+    for (size_t n = 0; n < sizeof ring; ++n) phone_calls(ring, n);
     return 0;
 }
 """

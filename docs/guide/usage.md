@@ -31,7 +31,7 @@ The last line shows the state of the connection, or the track that is playing (*
 | **Now Playing** | Track title on the plugin page | On |
 | **Hold voice: back to AA** | Hold the voice button for a second on a BMW screen to return. A short press still starts BMW voice control, when you let go | On |
 | **Hold MENU: BMW menu** | Tap: AA home. Hold: BMW main menu | On |
-| **Calls: stay in AA** | Android Auto stays on screen when a call opens the CIC's telephone page. To open that page yourself, leave with **MENU** held first | Off |
+| **Calls: stay in AA** | Android Auto stays on screen when a call opens the CIC's telephone page. | Off |
 
 Some choices apply at the next **Connect**; the page then says so. AA Audio always uses the
 better resampler, which has no switch.

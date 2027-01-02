@@ -32,7 +32,7 @@
 #include "aa_gcm_fast.h"
 #include "aa_night.h"
 
-enum { CH_CONTROL = 0, CH_INPUT = 1, CH_SENSOR = 2, CH_VIDEO = 3, CH_MEDIA_STATUS = 8 };
+enum { CH_CONTROL = 0, CH_INPUT = 1, CH_SENSOR = 2, CH_VIDEO = 3, CH_MEDIA_STATUS = 8, CH_PHONE = 9 };
 enum { F_FIRST = 1, F_LAST = 2, F_COMPLETE = 3, F_CONTROL = 4, F_ENC = 8 };
 enum { M_VER_REQ = 1, M_VER_RESP = 2, M_SSL = 3, M_AUTH = 4, M_SD_REQ = 5, M_SD_RESP = 6,
        M_CH_OPEN_REQ = 7, M_CH_OPEN_RESP = 8, M_PING_REQ = 0x0b, M_PING_RESP = 0x0c,
@@ -586,6 +586,28 @@ int cicaa_media(char *out, unsigned cap)
     len = (int)strlen(out);
     return len;
 }
+/* ---- PhoneStatusService (channel 9), only with "Calls: stay in AA" ----
+ * 0x8001: field 1, one for each call {1: state, then duration, number, name, photo}; no call: none. Format from
+ * mrmees' open-android-auto. Only the state is read: names and numbers are neither kept nor logged.
+ * cicaa_call(): -1 the phone has not said anything, 0 no call, 1 it rings, 2 in a call (also while it dials). */
+static volatile int g_call_state = -1;
+int cicaa_call(void) { return g_call_state; }
+static int phone_calls(const unsigned char *b, size_t n)
+{
+    size_t o = 0; unsigned long k, x, v; int has, state = 0;
+    while (o < n) {
+        if (audio_var(b, n, &o, &k) || audio_var(b, n, &o, &x)) return -1;
+        if ((k & 7) == 0) continue;
+        if ((k & 7) != 2 || x > n - o) return -1;
+        if ((k >> 3) == 1) {
+            if (audio_uint(b + o, (size_t)x, 1, &v, &has) || !has) return -1;
+            if (v == 4) { if (!state) state = 1; }      /* INCOMING */
+            else if (v != 3) state = 2;                 /* 3: over; held, muted, conference: a call */
+        }
+        o += (size_t)x;
+    }
+    return state;
+}
 /* The string fields 1 and 2 of a metadata message; anything malformed ends the walk. */
 static void media_metadata(const unsigned char *b, size_t n, char *song, size_t songcap, char *artist, size_t artcap)
 {
@@ -790,6 +812,11 @@ static int send_sd_response(aa_t *a)
     if (access(AAP_NOWPLAYING_OFF, F_OK)) {      /* channel 8: media playback status (Service field 9, empty) */
         memset(&ch, 0, sizeof ch); memset(&sub, 0, sizeof sub);
         pb_u(&ch, 1, CH_MEDIA_STATUS); pb_msg(&ch, 9, &sub); pb_msg(&sd, 1, &ch);
+    }
+    g_call_state = -1;
+    if (!access(AAP_CALLVIEW_ON, F_OK)) {        /* channel 9: phone status (Service field 10, empty) */
+        memset(&ch, 0, sizeof ch); memset(&sub, 0, sizeof sub);
+        pb_u(&ch, 1, CH_PHONE); pb_msg(&ch, 10, &sub); pb_msg(&sd, 1, &ch);
     }
     pb_str(&sd, 2, "CIC");            /* head_unit_name */
     pb_str(&sd, 3, "BMW CIC");        /* car_model */
@@ -1159,6 +1186,13 @@ static int dispatch(aa_t *a, int *stage, char *summary, size_t sn)
             media_metadata(b, n, song, sizeof song, artist, sizeof artist);
             media_line_set(artist, song);
             a->lg("AA media metadata received (%u bytes)", (unsigned)n);
+        }
+        return 0;
+    }
+    if (ch == CH_PHONE) {
+        if (id == 0x8001) {
+            int state = phone_calls(b, n);
+            if (state >= 0 && state != g_call_state) a->lg("AA call state=%d (0 none, 1 rings, 2 call)", g_call_state = state);
         }
         return 0;
     }
