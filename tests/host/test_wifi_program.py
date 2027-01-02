@@ -29,6 +29,7 @@ void cp_rtl_qnx_close(struct cp_rtl_qnx *r) { assert(r); }
 struct cp_wireless *cp_wireless_start(struct rtl_usb *w, struct bt_hci_usb *b, const struct cp_wireless_cfg *c) { assert(w && b && c->channel == 36); return (void *)&dummy; }
 void cp_wireless_stop(struct cp_wireless *w) { (void)w; } const char *cp_wireless_failed_step(void) { return ""; }
 int cp_wireless_dongle_gone(const struct cp_wireless *w) { (void)w; return !plugged; } void cp_wireless_clear_manual_disconnect(struct cp_wireless *w) { (void)w; }
+static int headset = -1; void cp_wireless_headset(struct cp_wireless *w, int want) { (void)w; headset = want; }
 int cp_wireless_page_phone(struct cp_wireless *w, int first) { (void)w; (void)first; return 0; } int cp_wireless_rotate_if_paired(struct cp_wireless *w) { (void)w; return 0; }
 const uint8_t *cp_wireless_bssid(const struct cp_wireless *w) { (void)w; return (const uint8_t *)"123456"; }
 const char *cp_wireless_ssid(const struct cp_wireless *w) { (void)w; return "BMW AA"; } const char *cp_wireless_passphrase(const struct cp_wireless *w) { (void)w; return "x"; }
@@ -97,6 +98,9 @@ int main(void) {
     a.sin_port = tcp_port; a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); c = socket(AF_INET, SOCK_STREAM, 0); assert(!connect(c, (void *)&a, sizeof a));
     until(AW_ST_READY); published(&gen); assert(gen == 1);
     assert(ask(AW_RECV, 8, 0, 1, 0) == -1 && ask(AW_CLAIM, 0, 0, 9, 0) == -1 && ask(AW_CLAIM, 0, 0, 1, 0) == 0); until(AW_ST_CLAIMED);
+    sleep_ms(1100); assert(headset == BT_HEADSET_CALL);                     /* calls: after 10 s (here 2) they are the car's */
+    for (int i = 0; i < 30 && headset != BT_HEADSET_GO; ++i) sleep_ms(100);
+    assert(headset == BT_HEADSET_GO);
     assert(ask(AW_RECV, 8, 0, 1, 0) == 0 && ask(AW_RECV, 8, 50, 1, 0) == 0);  /* nothing yet */
     assert(send(c, "hello", 5, 0) == 5 && ask(AW_RECV, 8, 500, 1, 0) == 5 && !memcmp(rep, "hello", 5));
     assert(ask(AW_SEND, 3, 0, 1, "abc") == 3 && recv(c, b, 8, 0) == 3 && !memcmp(b, "abc", 3));
@@ -116,7 +120,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (d / "sys/neutrino.h").write_text(neutrino)
     fix = lambda s: s.replace("/dev/shmem/", tmp + "/").replace("/mnt/hbdebug/aap", tmp).replace('"/dev/io-usb/io-usb"', '"/dev/null"')
     (d / "aw_ipc.h").write_text(fix((src / "aw_ipc.h").read_text()))
-    (d / "aw_main.c").write_text(fix((src / "aw_main.c").read_text()).replace("#define AW_JOINED_MS 10000", "#define AW_JOINED_MS 1000"))
+    (d / "aw_main.c").write_text(fix((src / "aw_main.c").read_text()).replace("#define AW_JOINED_MS 10000", "#define AW_JOINED_MS 1000").replace("#define AW_HEADSET_MS 10000", "#define AW_HEADSET_MS 2000"))
     (d / "main.c").write_text(code)
     subprocess.run(["gcc", "-std=gnu99", "-g", "-pthread", "-D_GNU_SOURCE", "-I", str(d), "-I", str(src), "-I", str(src / "common"),
                     str(d / "main.c"), str(src / "common/cp_log.c"), "-o", str(d / "t")], check=True)

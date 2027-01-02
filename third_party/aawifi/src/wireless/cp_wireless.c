@@ -1137,6 +1137,12 @@ int cp_wireless_page_phone(struct cp_wireless *w, int force)
     return (w && w->bt) ? bt_stack_page_bonded(w->bt, force) : -1;
 }
 
+void cp_wireless_headset(struct cp_wireless *w, int want)
+{
+    if (w && w->bt)
+        bt_stack_headset(w->bt, want);
+}
+
 void cp_wireless_drop_bt(struct cp_wireless *w)
 {
     if (w && w->bt)

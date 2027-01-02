@@ -163,6 +163,9 @@ struct bt_stack {
     int gate;            /* the phone wanted first is being called: the other known ones wait */
     int served;          /* Android Auto's channel has been up on this link */
     int hsp_up;          /* our Headset connection to the phone's AG is open */
+    struct cp_stream *hsp; /* its stream */
+    int hsp_want;        /* BT_HEADSET_*, under link_lock */
+    int hsp_again;       /* closed by us while Android Auto's channel stayed: opened again for the next session */
     int move_on;         /* the link is dropped to call the next phone */
     int add;             /* only a phone that is not in the list may come */
     int64_t add_until;   /* when "add a phone" gives up and the known ones may come again; 0: not before the stop */
@@ -593,10 +596,15 @@ static void on_rfcomm_ready(void *user, struct cp_stream *stream, uint8_t ch, in
              (unsigned)ch);
         bt->iap2_open_at = 0;
         bt->hsp_up = 1;
+        bt->hsp = stream;
+        bt->hsp_again = 0;
         return;
     }
     if (ch != BT_SDP_AA_CH) { /* our Headset channel, opened by the phone */
-        LOGI(TAG, "the phone opened our channel %u (kept open, not used)", (unsigned)ch);
+        LOGI(TAG, "the phone opened our channel %u (%s)", (unsigned)ch,
+             bt->hsp_want == BT_HEADSET_GO ? "closed: calls are for the car's own Bluetooth" : "kept open, not used");
+        if (bt->hsp_want == BT_HEADSET_GO)
+            stream->close(stream);
         return;
     }
     bt->rfcomm_handed_out = 1;
@@ -612,6 +620,7 @@ static void on_rfcomm_closed(void *user, uint8_t ch, int outgoing)
     struct bt_stack *bt = user;
     if (outgoing) {
         bt->hsp_up = 0;
+        bt->hsp = NULL;
         LOGI(TAG, "the phone closed the Headset connection");
         return;
     }
@@ -644,6 +653,7 @@ static void on_l2cap_open(void *user, uint16_t lcid, uint16_t psm, int initiator
             LOGW(TAG, "a second RFCOMM session from the %s: the first one is dropped", initiator ? "car" : "phone");
         rfcomm_drop(bt);
         bt->hsp_up = 0;
+        bt->hsp = NULL;
         bt->iap2_open_at = 0;
         bt->rfcomm_cid = lcid;
         bt->rfcomm = bt_rfcomm_create(initiator, &rops);
@@ -714,6 +724,8 @@ static void reset_link_state(struct bt_stack *bt)
     bt->iap2_open_at = 0;
     bt->iap2_open_tries = 0;
     bt->hsp_up = 0;
+    bt->hsp = NULL;
+    bt->hsp_again = 0;
     bt->reass_len = 0;
     bt->reass_need = 0;
     rfcomm_drop(bt);
@@ -777,6 +789,8 @@ static void handle_hci_event(struct bt_stack *bt, const uint8_t *evt, size_t len
             LOGI(TAG, "a call's sound was offered (link_type=%u): refused, it belongs to the car's own Bluetooth",
                  (unsigned)p[9]);
             (void)hci_send_cmd(bt, HCI_OP_REJECT_SYNC_CONN, no, sizeof(no));
+            if (bt->hsp_want == BT_HEADSET_CALL) /* at once, so that the phone moves this very call to the car */
+                bt_stack_headset(bt, BT_HEADSET_GO);
             return;
         }
         pthread_mutex_lock(&bt->lock);
@@ -1084,16 +1098,45 @@ static void handle_acl_rx(struct bt_stack *bt, const uint8_t *pkt, size_t len)
     }
 }
 
+void bt_stack_headset(struct bt_stack *bt, int want)
+{
+    if (!bt)
+        return;
+    pthread_mutex_lock(&bt->link_lock);
+    if (want == BT_HEADSET_CALL && bt->hsp_want == BT_HEADSET_GO)
+        want = BT_HEADSET_GO; /* a call was quicker */
+    bt->hsp_want = want;
+    if (want == BT_HEADSET_GO && bt->hsp_up && bt->hsp) {
+        struct cp_stream *s = bt->hsp;
+        LOGI(TAG, "Android Auto runs: Headset connection closed, calls are for the car's own Bluetooth");
+        bt->hsp_up = 0;
+        bt->hsp = NULL;
+        bt->hsp_again = 1;
+        s->close(s);
+    } else if (want == BT_HEADSET_KEEP && bt->hsp_again && !bt->hsp_up && bt->connected && !bt->iap2_open_at) {
+        LOGI(TAG, "session over: Headset connection again, for the next one");
+        bt->iap2_open_tries = 0;
+        bt->iap2_open_at = mono_ms() + 1000;
+    }
+    pthread_mutex_unlock(&bt->link_lock);
+}
+
 /* Opens the phone's Headset AG from our side when it is time: its SDP is asked for the channel (on_l2cap_data goes
  * on). */
 static void iap2_open_tick(struct bt_stack *bt)
 {
     int64_t now = mono_ms();
-    if (!bt->iap2_open_at || now < bt->iap2_open_at || !bt->connected || !bt->l2cap || bt->hsp_up || bt->served)
+    if (!bt->iap2_open_at || now < bt->iap2_open_at || !bt->connected || !bt->l2cap || bt->hsp_up ||
+        (bt->served && !bt->hsp_again) || bt->hsp_want == BT_HEADSET_GO)
         return;
     if (++bt->iap2_open_tries > IAP2_OPEN_TRIES) {
         LOGW(TAG, "the phone's Headset AG did not open in %d tries", IAP2_OPEN_TRIES);
         bt->iap2_open_at = 0;
+        if (bt->hsp_again) { /* this phone had its session: a new link makes it start */
+            bt->hsp_again = 0;
+            hci_disconnect(bt, bt->acl_handle);
+            return;
+        }
         ask_name(bt);
         if (bt->nbonds > 1) { /* not a phone, or Android Auto is off on it: another one may be waiting */
             pthread_mutex_lock(&bt->lock);
@@ -1186,7 +1229,8 @@ static void *evt_thread_main(void *arg)
         confirm_tick(bt);
         add_tick(bt);
         visible_tick(bt);
-        if (bt->page_at && !bt->stop && mono_ms() >= bt->page_at) {
+        /* Not while a session runs: it goes over the Wi-Fi alone, and calling disturbs the same radio. */
+        if (bt->page_at && !bt->stop && bt->hsp_want != BT_HEADSET_GO && mono_ms() >= bt->page_at) {
             bt->page_at = 0;
             (void)bt_stack_page_bonded(bt, bt->page_force);
         }

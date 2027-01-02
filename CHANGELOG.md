@@ -2,6 +2,10 @@
 
 ## 1.1.4-rc8-wifi11 (combined build)
 
+- Calls with wireless Android Auto go to the car without choosing it on the phone: the stick ends its headset connection,
+  which the phone needs only to start Android Auto, once Android Auto runs. It comes back for the next start.
+- **Calls: stay in AA** works more reliably: a CIC that is busy is asked again, and a call that rang for a while first is
+  recognised too.
 - The last line of the plugin page is never empty: **Now Playing: Nothing** when no song plays. On the Settings page it
   shows the version.
 - USB: when the CIC's USB program hangs and cannot be ended, USB stays off and the page says "USB off: restart the CIC". A

@@ -49,7 +49,34 @@ static void run(int pull, int stuck) {
     usleep(20000); if (pull) gone = 1;
     bt_stack_stop(bt); assert(waited == 1);
     if (!stuck) { assert(!users); pthread_join(t, 0); } }
-int main(void) { for (late = 0; late <= 100000; late += 50000) { run(0, 0); run(1, 0); } run(0, 1); return 0; }
+/* ---- the Headset connection: up before the session, gone while it runs, asked for again after it ---- */
+static int acl_disc, acl_sdp;
+static int count_acl(struct bt_hci_usb *u, const uint8_t *a, size_t n) { (void)u; /* ACL 4, L2CAP 4, RFCOMM: address, control */
+    if (n > 9 && a[9] == RF_DISC && a[8] >> 2 == 4) ++acl_disc; if (n > 10 && a[6] == 1 && a[8] == 2 && a[12] == 1) ++acl_sdp; return 0; }
+static void headset(void) {
+    static struct bt_hci_usb usb; struct bt_stack_cfg cfg; struct bt_stack *bt; struct dlc *d; int i;
+    static const uint8_t ask[] = {0x04, 10, 6, 5, 4, 3, 2, 1, 0, 0, 0, 1}, up[] = {0x03, 11, 0, 7, 0, 6, 5, 4, 3, 2, 1, 1, 0}, call[] = {0x04, 10, 6, 5, 4, 3, 2, 1, 0, 0, 0, 2};
+    usb.send_cmd = send_cmd; usb.recv_evt = recv_evt; usb.send_acl = count_acl; usb.recv_acl = recv_acl; gone = ev_w = ev_r = cmd_n = users = 0;
+    memset(&cfg, 0, sizeof cfg); cfg.local_name = "BMW AA"; cfg.on_streams_ended = ended; bt = bt_stack_start(&usb, &cfg); assert(bt);
+    event(ask, sizeof ask); event(up, sizeof up); for (i = 0; i < 1000 && !bt->connected; ++i) usleep(2000);
+    pthread_mutex_lock(&bt->link_lock); bt->iap2_open_at = 0; bt->rfcomm_cid = 0x41;
+    { struct bt_rfcomm_ops o; memset(&o, 0, sizeof o); o.tx = rfcomm_l2cap_tx; o.on_ready = on_rfcomm_ready; o.on_closed = on_rfcomm_closed; o.user = bt; bt->rfcomm = bt_rfcomm_create(1, &o); }
+    d = dlc_new(bt->rfcomm, 4, 1); d->up = 1; d->ready_notified = 1; on_rfcomm_ready(bt, &d->stream, 2, 1); bt->served = 1; assert(bt->hsp_up);
+    pthread_mutex_unlock(&bt->link_lock);
+    bt_stack_headset(bt, BT_HEADSET_KEEP); assert(bt->hsp_up && !d->closed);
+    bt_stack_headset(bt, BT_HEADSET_CALL); assert(bt->hsp_up && !d->closed);                 /* a session has just begun */
+    event(call, 12); usleep(50000); assert(!bt->hsp_up && d->closed && d->released && sent(0x042a) == 1);  /* a call: at once */
+    bt_stack_headset(bt, BT_HEADSET_CALL); assert(bt->hsp_want == BT_HEADSET_GO); bt_stack_headset(bt, BT_HEADSET_GO);
+    usleep(50000); assert(!bt->iap2_open_at && bt->connected);                                /* the link stays, nothing is opened */
+    bt->page_at = 1; usleep(30000); assert(bt->page_at == 1); bt->page_at = 0;
+    bt_stack_headset(bt, BT_HEADSET_KEEP); assert(bt->iap2_open_at && bt->hsp_again);         /* session over: the phone's Headset again */
+    usleep(1100000); assert(bt->iap2_open_tries == 1 && bt->iap2_open_at);
+    bt_stack_headset(bt, BT_HEADSET_KEEP); assert(bt->iap2_open_tries == 1);
+    pthread_mutex_lock(&bt->link_lock); d = dlc_new(bt->rfcomm, 4, 1); d->up = d->ready_notified = 1; on_rfcomm_ready(bt, &d->stream, 2, 1); pthread_mutex_unlock(&bt->link_lock);
+    assert(bt->hsp_up && !bt->hsp_again && !bt->iap2_open_at);
+    bt_stack_headset(bt, BT_HEADSET_GO); assert(!bt->hsp_up && d->closed);                    /* the next session, without a call */
+    bt_stack_stop(bt); }
+int main(void) { headset(); for (late = 0; late <= 100000; late += 50000) { run(0, 0); run(1, 0); } run(0, 1); return 0; }
 """
 with tempfile.TemporaryDirectory() as tmp:
     d = Path(tmp)
@@ -60,4 +87,4 @@ with tempfile.TemporaryDirectory() as tmp:
     if r.returncode:
         print(r.stdout[-3000:], r.stderr[-6000:])
         raise SystemExit(1)
-print("PASS aawifi: a call's sound is refused, the phone's Bluetooth link stays; the stack waits for the users of its channels")
+print("PASS aawifi: a call's sound is refused, the phone's Bluetooth link stays; the Headset connection goes while a session runs; the stack waits for the users of its channels")

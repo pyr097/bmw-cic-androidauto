@@ -27,6 +27,7 @@
 
 #include "aw_ipc.h"
 #include "aw_sock.h"
+#include "bt/bt_stack.h"
 #include "cic/usb_rtl8821cu_qnx.h"
 #include "cp_log.h"
 #include "net/cp_net.h"
@@ -47,6 +48,7 @@
 #define AW_AP_IP "192.168.50.1"
 #define AW_STALE_MS 15000                    /* a claimed connection nobody reads this long: its client is gone */
 #define AW_JOINED_MS 10000                   /* on the Wi-Fi this long without opening Android Auto: logged */
+#define AW_HEADSET_MS 10000                  /* a session runs this long: the Headset connection goes, calls are the car's */
 #define AW_PAGE_MS 20000                     /* a known phone is called this often while none is here */
 
 /* The channel of the access point, read each time it starts. Only these two: the 40 MHz channel is made with the one
@@ -121,6 +123,7 @@ static unsigned g_gen;          /* counts connections */
 static int64_t g_last_io;       /* last request of the client that claimed it */
 static struct cp_wireless *g_w; /* the running access point, or NULL */
 static int g_starting;          /* a dongle is there, its Wi-Fi is not up yet (it can still be a CD-ROM): published */
+static int64_t g_claimed_at;
 static int64_t g_joined_at;     /* a phone joined the Wi-Fi then and did not open Android Auto yet; 0: none, or logged */
 static int g_chid = -1;         /* our channel for libcicaa's requests */
 static int g_pubfd = -1;        /* AW_IPC_FILE, kept open: rewritten in place at each change of state */
@@ -261,7 +264,7 @@ static void *ipc_main(void *arg)
             unsigned gen_now = g_gen;
             if (g_state == AW_ST_READY && g_gen == q->gen && g_fd >= 0) {
                 g_state = AW_ST_CLAIMED;
-                g_last_io = mono_ms();
+                g_claimed_at = g_last_io = mono_ms();
                 state_publish();
                 ok = 0;
             }
@@ -756,12 +759,13 @@ int main(int argc, char **argv)
             int64_t now = mono_ms();
             int state;
             unsigned gen;
-            int64_t last;
+            int64_t last, claimed;
             int idle = 0;
             pthread_mutex_lock(&g_lock);
             state = g_state;
             gen = g_gen;
             last = g_last_io;
+            claimed = g_claimed_at;
             if (g_joined_at && now - g_joined_at >= AW_JOINED_MS) {
                 idle = state == AW_ST_NONE;
                 g_joined_at = 0;
@@ -771,6 +775,10 @@ int main(int argc, char **argv)
                 LOGW(TAG, "the phone is on the Wi-Fi for %d s and has not opened Android Auto", AW_JOINED_MS / 1000);
             if (state == AW_ST_CLAIMED && now - last > AW_STALE_MS)
                 conn_drop(gen, "nobody reads it (HmiMain restarted?)");
+            if (state == AW_ST_CLAIMED)
+                cp_wireless_headset(w, now - claimed >= AW_HEADSET_MS ? BT_HEADSET_GO : BT_HEADSET_CALL);
+            else
+                cp_wireless_headset(w, BT_HEADSET_KEEP);
             if (state == AW_ST_NONE && now >= next_page) {
                 (void)cp_wireless_page_phone(w, next_page == 0);
                 next_page = now + AW_PAGE_MS;

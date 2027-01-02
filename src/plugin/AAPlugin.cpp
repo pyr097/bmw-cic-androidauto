@@ -868,19 +868,27 @@ static void call_tick(int app, long now) {
  * Multimedia is asked to the front again. The CIC's Bluetooth keeps the call. From Pandza's change for CIC 0947B (PR 255
  * of the original project).
  * Application 3 only says that the telephone page is in front, not that there is a call: opened by hand straight from
- * AA it comes back too. So this is done once per change, at most twice within 30 s (ringing, answered), and never
- * against the camera / PDC view, another application, OPTION, a held MENU or Disconnect. If the CIC does not follow
- * within 0.6 s AA is hidden as always, and call_tick() brings it back after the call. */
-#define CALL_VIEW_PAUSE_MS 30000UL
+ * AA it comes back too. So this is done at most CALL_RETURNS times in 30 s (ringing, answered, held), and never against
+ * the camera / PDC view, another application, OPTION, a held MENU or Disconnect.
+ * The CIC is busy for a second or more while it opens its page, and once did not follow (car log 2027-01-02): it is asked
+ * up to CALL_ASKS times. AA's picture stays meanwhile, for CALL_KEEP_MS at most; then AA is hidden as always, and
+ * call_tick() brings it back after the call.
+ * While it rings AA may lose the focus to a CIC message with Multimedia still in front (same log: 12 s before the
+ * telephone page). The telephone page that follows within CALL_RING_MS is the same call. */
+#define CALL_PAUSE_MS 30000UL
+#define CALL_RING_MS 60000UL
+#define CALL_KEEP_MS 2500UL
+#define CALL_RETURNS 4
+#define CALL_ASKS 4
 enum { CALL_NONE, CALL_ASKED };
 static int g_call_phase = CALL_NONE, g_call_keep = 0;     /* keep: AA is not hidden yet */
-static int g_call_more = 0, g_call_second = 0;    /* a second time within the pause: allowed, under way */
+static int g_call_asks = 0, g_call_returns = 0;   /* asked for this change; returns since g_call_first_ms */
 static int g_call_app = -1, g_call_direct = 0;    /* last application; the telephone came directly after Multimedia */
-static long g_call_edge_ms = 0, g_call_asked_ms = 0;
+static long g_call_edge_ms = 0, g_call_asked_ms = 0, g_call_begin_ms = 0, g_call_first_ms = 0;
 static int app_front(int app);
 static void aa_page_open(bmw::PluginApp* app);
 static void call_audio_reclaim();
-static void call_view_reset() { g_call_phase = CALL_NONE; g_call_keep = g_call_more = g_call_direct = 0; }
+static void call_view_reset() { g_call_phase = CALL_NONE; g_call_keep = g_call_direct = g_call_asks = 0; }
 static bool call_view_session() {
     return g_app && g_aa_polling && !g_user_off && !g_opt_page && !g_main_pending && !g_park_drop && !g_cam_view &&
            g_aa_proj && g_aa_proj();
@@ -892,52 +900,55 @@ static bool call_view_left(long now) {
 }
 static bool call_view_on_screen() { return g_l1_shown && g_live_disp && !g_parked; }
 static void call_view_ask(long now) {
-    int rc = app_front(CIC_APP_AFTER_CALL);
-    g_call_asked_ms = now ? now : 1; g_call_direct = 0;
+    const int rc = app_front(CIC_APP_AFTER_CALL);
+    if (!g_call_asks++) { g_call_begin_ms = now; g_call_keep = rc == 0 && call_view_on_screen(); }
+    g_call_asked_ms = now; g_call_direct = 0;
     g_call_phase = rc == 0 ? CALL_ASKED : CALL_NONE;
-    g_call_keep = rc == 0 && call_view_on_screen();
-    alog_val("call: Multimedia to the front again, rc", rc);
+    if (rc != 0) g_call_keep = 0;
+    alog_val("call: Multimedia to the front again, try", g_call_asks); if (rc) alog_val("call: refused, rc", rc);
 }
 static void call_view_tick(int app, long now) {
+    /* from one request to the next: the last one comes when the CIC has long finished with its page */
+    static const unsigned short wait_ms[CALL_ASKS] = {900, 1200, 4000, 1500};
     const int before = g_call_app;
     g_call_app = app;
     if (!call_view_session() || (app != CIC_APP_TELEPHONE && app != CIC_APP_AFTER_CALL)) { call_view_reset(); return; }
-    const bool pause = g_call_asked_ms && (unsigned long)(now - g_call_asked_ms) < CALL_VIEW_PAUSE_MS;
     if (app == CIC_APP_TELEPHONE && before != app) {                 /* the telephone page came to the front */
-        g_call_direct = before == CIC_APP_AFTER_CALL && (!pause || g_call_more) && file_exists(AAP_CALLVIEW_ON);
-        g_call_second = pause; g_call_more = 0; g_call_edge_ms = now;
+        if (g_call_returns && (unsigned long)(now - g_call_first_ms) >= CALL_PAUSE_MS) g_call_returns = 0;
+        call_view_reset();
+        g_call_direct = before == CIC_APP_AFTER_CALL && g_call_returns < CALL_RETURNS && file_exists(AAP_CALLVIEW_ON);
+        g_call_edge_ms = now;
         if (g_call_direct) alog("call: telephone page over AA");
     }
     if (app == CIC_APP_AFTER_CALL) {
-        g_call_direct = 0;
         if (g_call_phase == CALL_ASKED && call_view_left(now)) {     /* the CIC followed: AA again */
             const bool kept = g_call_keep && call_view_on_screen();
             alog(kept ? "call: AA stays on screen" : "call: AA shown again");
-            g_call_more = !g_call_second;
+            if (!g_call_returns++) g_call_first_ms = now;
             g_call_took_aa = g_call_back = 0;
             g_focus_left = 0; g_live_user = 1; g_park_want = 0;      /* park_tick, in this same tick, shows a hidden AA */
             if (kept) { g_live_disp_ms = now; aa_page_open(g_app); call_audio_reclaim(); }
         }
-        g_call_phase = CALL_NONE; g_call_keep = 0;
+        call_view_reset();
         return;
     }
     if (!call_view_left(now)) { g_call_phase = CALL_NONE; g_call_keep = 0; }
     if (g_call_phase == CALL_ASKED) {
-        const unsigned long age = (unsigned long)(now - g_call_asked_ms);
-        if (age >= 600UL) g_call_keep = 0;                           /* hidden now; still taken back up to 1.5 s */
-        if (age >= 1500UL) { g_call_phase = CALL_NONE; alog("call: the CIC keeps its telephone page"); }
+        if ((unsigned long)(now - g_call_asked_ms) < wait_ms[g_call_asks - 1]) return;
+        if (g_call_asks < CALL_ASKS) { call_view_ask(now); return; }
+        call_view_reset(); alog("call: the CIC keeps its telephone page");
         return;
     }
     if (!g_call_direct || !call_view_left(now)) return;
     /* the focus loss and the change of the application come in either order */
     if ((unsigned long)(now - g_call_edge_ms) > 1500UL) { g_call_direct = 0; return; }
-    if ((unsigned long)(now - g_focus_left_ms) > 1500UL) return;
+    if ((unsigned long)(now - g_focus_left_ms) > CALL_RING_MS) return;
     call_view_ask(now);
 }
 /* park_tick: AA is not hidden while the CIC is about to follow */
 static bool call_view_holds() {
     if (g_call_keep && (g_call_phase != CALL_ASKED || !call_view_on_screen() || !call_view_left(mono_ms()) || aal1_state() == 3 ||
-                        (unsigned long)(mono_ms() - g_call_asked_ms) >= 600UL)) g_call_keep = 0;
+                        (unsigned long)(mono_ms() - g_call_begin_ms) >= CALL_KEEP_MS)) g_call_keep = 0;
     return g_call_keep != 0;
 }
 static void cam_tick() {

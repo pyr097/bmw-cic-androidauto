@@ -8,6 +8,9 @@ Experimental. How to use it: https://github.com/pyr097/bmw-cic-androidauto/blob/
 
 ## Changes in 0.8
 
+- `bt/bt_stack.c` (`bt_stack_headset`), `aw_main.c`: our Headset connection to the phone is closed once a session has run for
+  10 s, or at the first call after it began, and opened again when the session is over. With it open the phone picked us for
+  calls, which we refuse. While a session runs the phone is not paged.
 - `aw_main.c`: the channel comes from `/mnt/hbdebug/aap/wifichannel.txt` (36 or 149; no file: 36). After frvnzz's change for
   CarPlay (https://github.com/frvnzz/bmw-cic-mmi, commit 621438a).
 

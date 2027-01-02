@@ -32,8 +32,9 @@ music, turn **AA Audio** on.
 ## Phone calls
 
 Keep the phone paired with the car's own Bluetooth as well as with **BMW AA**. It stays connected to both: the car's is for
-calls, **BMW AA** starts Android Auto. **BMW AA** refuses the sound of a call. If a call is not on the car's speakers,
-choose the car on the phone's call screen.
+calls, **BMW AA** starts Android Auto. Leave calls **on** for both in the phone's Bluetooth settings: without it
+**BMW AA** cannot start Android Auto. About 10 seconds after Android Auto has started, **BMW AA** gives up its part in
+calls, so they go to the car. If a call is not on the car's speakers, choose the car on the phone's call screen.
 
 With **AA Audio** on, media audio can be off in the phone's settings for the car; leave calls on.
 

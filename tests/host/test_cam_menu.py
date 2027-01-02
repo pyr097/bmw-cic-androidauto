@@ -47,18 +47,23 @@ static void calls(){
     fresh(); front=3; focus_loss(); tick(); assert(asked==1 && !g_parked && g_live_disp);
     tick(); assert(g_live_user && !g_focus_left && !g_park_want && !g_parked && the_app.opened==1 && reclaims==1);
     ticks(50); assert(asked==1 && g_live_disp);
-    /* answered: a second time; a third within the pause is left to the CIC, AA comes back after the call */
-    front=3; focus_loss(); ticks(2); assert(asked==2 && g_live_user && !g_parked);
-    ticks(20); front=3; focus_loss(); ticks(30); assert(asked==2 && g_parked && !g_live_user);
+    /* answered, held, ...: four times within 30 s; the fifth is left to the CIC, AA comes back after the call */
+    for (int i=2;i<=4;++i) { front=3; focus_loss(); ticks(2); assert(asked==i && g_live_user && !g_parked); ticks(20); }
+    front=3; focus_loss(); ticks(30); assert(asked==4 && g_parked && !g_live_user);
     front=6; ticks(6); assert(g_live_user && !g_parked && g_live_disp);
     /* later it works again */
     fresh(); front=3; focus_loss(); ticks(2); assert(asked==1 && g_live_user);
     /* the application changes a little before the focus goes, or after it */
     fresh(); front=3; ticks(3); assert(!asked); focus_loss(); ticks(2); assert(asked==1 && g_live_user);
     fresh(); focus_loss(); tick(); assert(g_parked); front=3; ticks(2); assert(asked==1 && g_live_user && !g_parked && g_live_disp);
-    /* the CIC does not follow: hidden after 0.6 s, back after the call */
-    fresh(); obeys=0; front=3; focus_loss(); ticks(5); assert(asked==1 && !g_parked); ticks(5); assert(g_parked && !g_live_user);
-    ticks(300); assert(asked==1 && g_parked); front=6; ticks(6); assert(g_live_user && !g_parked);
+    /* the CIC does not follow: asked four times, hidden after 2.5 s, back after the call */
+    fresh(); obeys=0; front=3; focus_loss(); ticks(24); assert(asked==3 && !g_parked); ticks(5); assert(g_parked && !g_live_user);
+    ticks(300); assert(asked==4 && g_parked); front=6; ticks(6); assert(g_live_user && !g_parked);
+    /* it follows late: the second request, with the picture still there; the last one, with AA hidden */
+    fresh(); obeys=0; front=3; focus_loss(); ticks(5); obeys=1; ticks(8); assert(asked==2 && g_live_user && !g_parked && hides==0);
+    fresh(); obeys=0; front=3; focus_loss(); ticks(40); assert(asked==3 && g_parked); obeys=1; ticks(30); assert(asked==4 && g_live_user && !g_parked && g_live_disp);
+    /* the HMI was busy for 1.7 s after the request (car log 2027-01-02): asked again, AA not hidden */
+    fresh(); obeys=0; front=3; focus_loss(); tick(); now_ms+=1700; obeys=1; ticks(2); assert(asked==2 && g_live_user && !g_parked);
     /* the application manager is not available: hidden at once */
     fresh(); ask_rc=-1; front=3; focus_loss(); tick(); assert(g_parked && asked==1); ticks(30); assert(asked==1);
     /* reverse / PDC always wins: before, right after and long after the change */
@@ -71,8 +76,9 @@ static void calls(){
     fresh(); projected=0; front=3; focus_loss(); ticks(30); assert(!asked);
     fresh(); g_live_user=0; g_park_want=1; ticks(3); assert(g_parked); front=3; ticks(30); assert(!asked);
     fresh(); obeys=0; front=3; focus_loss(); tick(); assert(asked==1 && !g_parked); g_focus_left=0; g_opt_page=2; tick(); assert(g_parked && !g_live_user);
-    /* AA left for more than 1.5 s before the telephone: opened by hand */
-    fresh(); focus_loss(); ticks(20); front=3; ticks(30); assert(!asked);
+    /* it rang for 12 s with Multimedia in front, then the telephone page; after more than a minute: opened by hand */
+    fresh(); focus_loss(); ticks(125); assert(g_parked && !asked); front=3; ticks(3); assert(asked==1 && g_live_user && !g_parked);
+    fresh(); focus_loss(); ticks(620); front=3; ticks(30); assert(!asked);
     /* switched off */
     fresh(); switch_on=0; front=3; focus_loss(); tick(); assert(!asked && g_parked);
 }

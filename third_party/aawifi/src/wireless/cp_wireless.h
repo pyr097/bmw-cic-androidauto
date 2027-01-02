@@ -74,6 +74,7 @@ const char *cp_wireless_ipv6(const struct cp_wireless *w);
 int cp_wireless_channel(const struct cp_wireless *w);
 
 int cp_wireless_page_phone(struct cp_wireless *w, int force);
+void cp_wireless_headset(struct cp_wireless *w, int want); /* BT_HEADSET_*, see bt_stack.h */
 void cp_wireless_drop_bt(struct cp_wireless *w);
 void cp_wireless_mark_manual_disconnect(struct cp_wireless *w, const char *peer_mac);
 void cp_wireless_clear_manual_disconnect(struct cp_wireless *w);

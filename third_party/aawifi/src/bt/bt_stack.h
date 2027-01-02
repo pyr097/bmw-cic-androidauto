@@ -58,6 +58,12 @@ void bt_stack_bd_addr(const struct bt_stack *bt, uint8_t out[6]);
 /* Initiates an outgoing ACL + Auth + Encrypt + SDP + RFCOMM connection to the
  * next phone in the calling order: picked by hand (bt_phones_ask), main, the last ones used, the rest (skipping any
  * marked manually disconnected unless force=1). Returns 0 if paging started, -1 if no eligible bonded phone or busy. */
+/* The Headset connection makes the phone start Android Auto, and it makes us a candidate for the sound of calls.
+ * BT_HEADSET_KEEP: no session, it is (re)opened. _CALL: a session has just begun, it goes at the first call.
+ * _GO: a session runs, it is closed: the car's own hands-free is the only one left. May be repeated. */
+enum { BT_HEADSET_KEEP, BT_HEADSET_CALL, BT_HEADSET_GO };
+void bt_stack_headset(struct bt_stack *bt, int want);
+
 int bt_stack_page_bonded(struct bt_stack *bt, int force);
 
 /* Drops the active RFCOMM/ACL connection (e.g. after AirPlay iAP2 tunnel is up). */

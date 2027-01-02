@@ -123,7 +123,8 @@ working after AA.
 - A focus return, or the AA page's visibility event (component `AA_SCREEN`, event 11,
   parameter 23), resumes the display even if no focus event arrives (seen after a phone call).
 - With `callview.on` (**Calls: stay in AA**) a direct change from AA to the telephone page (application 3) is answered with
-  `setActiveApp(6)`: `call_view_tick()`. At most twice in 30 s, never against the camera / PDC view. The CIC only reports
+  `setActiveApp(6)`: `call_view_tick()`. Up to four requests per change (the CIC may be
+  busy), at most four returns in 30 s, never against the camera / PDC view. The CIC only reports
   the application, not a call.
 - A focus loss followed by the camera view within 3 s counts as the camera's; AA comes back
   after it.
